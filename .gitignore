@@ -144,3 +144,6 @@ vite.config.ts.timestamp-*
 
 # Local research (do not publish)
 _docs/_research/
+
+# Local docs (do not publish)
+_docs/
