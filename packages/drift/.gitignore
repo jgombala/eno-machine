@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.DS_Store
+.sample-cache/
+
+# TidalCycles reference (full git repo)
+reference-tidal/

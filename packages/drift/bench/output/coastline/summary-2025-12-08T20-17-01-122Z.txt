@@ -1,0 +1,39 @@
+================================================================================
+COASTLINE BENCHMARK RESULTS
+================================================================================
+
+Status: PASS ✅
+Timestamp: 2025-12-08T20:17:01.129Z
+
+--------------------------------------------------------------------------------
+PERFORMANCE METRICS
+--------------------------------------------------------------------------------
+Compile Time:        1.18 ms
+Execution Time:      0.96 ms
+Memory Used:         0.96 MB
+Total Events:        71
+Cycles Tested:       4
+Avg Events/Cycle:    17.75
+
+--------------------------------------------------------------------------------
+PATTERN ANALYSIS
+--------------------------------------------------------------------------------
+Unique Instruments:  2
+  default, gm_acoustic_bass
+
+Parameters Covered:  4
+  s, n, bank, gain
+
+--------------------------------------------------------------------------------
+WARNINGS (1)
+--------------------------------------------------------------------------------
+  ⚠️  Missing expected parameters: fm, lpf, room, delay
+
+--------------------------------------------------------------------------------
+OUTPUT FILES
+--------------------------------------------------------------------------------
+Trace Log:      /Users/jeff/Developer/eno-machine/packages/drift/bench/output/coastline/trace-2025-12-08T20-17-01-122Z.log
+OSC Messages:   /Users/jeff/Developer/eno-machine/packages/drift/bench/output/coastline/osc-2025-12-08T20-17-01-122Z.json
+Summary:        /Users/jeff/Developer/eno-machine/packages/drift/bench/output/coastline/summary-2025-12-08T20-17-01-122Z.txt
+
+================================================================================

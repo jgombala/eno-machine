@@ -1,0 +1,14 @@
+{
+  "mode": "append",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "layer",
+        "instrument": "superhammond",
+        "params": { "gain": 0.35, "legato": 2.0, "room": 0.4 },
+        "source": { "type": "sequence", "pattern": "<bbm9 fm9>/4" }
+      }
+    ]
+  }
+}

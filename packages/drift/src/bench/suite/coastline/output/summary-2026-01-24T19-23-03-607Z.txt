@@ -1,0 +1,34 @@
+================================================================================
+COASTLINE BENCHMARK RESULTS
+================================================================================
+
+Status: PASS ✅
+Timestamp: 2026-01-24T19:23:03.627Z
+
+--------------------------------------------------------------------------------
+PERFORMANCE METRICS
+--------------------------------------------------------------------------------
+Compile Time:        1.97 ms
+Execution Time:      14.23 ms
+Memory Used:         2.69 MB
+Total Events:        287
+Cycles Tested:       4
+Avg Events/Cycle:    71.75
+
+--------------------------------------------------------------------------------
+PATTERN ANALYSIS
+--------------------------------------------------------------------------------
+Unique Instruments:  6
+  bd, rim, sd, hh, gm_epiano1, gm_acoustic_bass
+
+Parameters Covered:  16
+  size, bank, cps, cycle, delta, orbit, s, room, n, phaser, shape, delay, lpq, fm, lpf, gain
+
+--------------------------------------------------------------------------------
+OUTPUT FILES
+--------------------------------------------------------------------------------
+Trace Log:      /Users/jeff/Developer/eno-machine/packages/drift/src/bench/suite/coastline/output/trace-2026-01-24T19-23-03-607Z.log
+OSC Messages:   /Users/jeff/Developer/eno-machine/packages/drift/src/bench/suite/coastline/output/osc-2026-01-24T19-23-03-607Z.json
+Summary:        /Users/jeff/Developer/eno-machine/packages/drift/src/bench/suite/coastline/output/summary-2026-01-24T19-23-03-607Z.txt
+
+================================================================================

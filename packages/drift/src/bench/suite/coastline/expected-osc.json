@@ -1,0 +1,66 @@
+[
+  {
+    "cycle": 0,
+    "time": 0.5,
+    "delta": 0.5,
+    "s": "bd",
+    "bank": "crate",
+    "cps": 0.75
+  },
+  {
+    "cycle": 0,
+    "time": 0.5,
+    "delta": 0.5,
+    "s": "rim",
+    "bank": "crate",
+    "room": 0.0,
+    "cps": 0.75
+  },
+  {
+    "cycle": 0,
+    "time": 0.5,
+    "delta": 0.5,
+    "s": "sd",
+    "n": 2,
+    "bank": "crate",
+    "room": 0.0,
+    "cps": 0.75
+  },
+  {
+    "cycle": 0,
+    "time": 0.5,
+    "delta": 0.25,
+    "s": "hh",
+    "n": 0,
+    "bank": "crate",
+    "cps": 0.75
+  },
+  {
+    "cycle": 0,
+    "time": 0.75,
+    "delta": 0.25,
+    "s": "hh",
+    "n": 1,
+    "bank": "crate",
+    "cps": 0.75
+  },
+  {
+    "cycle": 0,
+    "time": 0.0,
+    "delta": 1.333,
+    "s": "gm_epiano1",
+    "n": 1,
+    "note": 57,
+    "phaser": 4,
+    "room": 0.5,
+    "cps": 0.75
+  },
+  {
+    "cycle": 0,
+    "time": 0.0,
+    "delta": 1.333,
+    "s": "gm_acoustic_bass",
+    "note": 43,
+    "cps": 0.75
+  }
+]

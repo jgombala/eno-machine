@@ -1,0 +1,18 @@
+{
+  "mode": "append",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "layer",
+        "instrument": "gm_acoustic_bass",
+        "params": { "gain": 0.25, "legato": 1.5 },
+        "source": { "type": "sequence", "pattern": "<0!3 1*2>" },
+        "transformations": [
+          { "func": "set", "args": [{ "type": "sequence", "pattern": "<bbm9 fm9>/4" }] },
+          { "func": "mode", "args": ["root:g2"] }
+        ]
+      }
+    ]
+  }
+}
