@@ -11,6 +11,7 @@ This implementation studies and references algorithms from TidalCycles:
 - **TidalCycles:** (c) Alex McLean and contributors, GPL-3.0
 - **Source:** https://codeberg.org/uzu/tidal
 - **Approach:** Original TypeScript implementation informed by Tidal's mathematical concepts
+- **Drift Copyright:** (c) 2026 Jeff Gombala and contributors
 
 Drift is an isolated microservice (separate repository) that maintains GPL-3.0 licensing while enabling proprietary applications to use it via HTTP/JSON communication.
 
