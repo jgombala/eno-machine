@@ -147,3 +147,6 @@ _docs/_research/
 
 # Local docs (do not publish)
 _docs/
+
+# Editor tooling
+.windsurf/
