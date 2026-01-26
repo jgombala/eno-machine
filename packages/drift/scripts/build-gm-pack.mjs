@@ -140,7 +140,7 @@ function writeMidi(program, note, outPath) {
 function renderNote({ sf2, midiPath, wavPath, sampleRate }) {
   const result = spawnSync(
     'fluidsynth',
-    ['-ni', sf2, midiPath, '-F', wavPath, '-r', String(sampleRate)],
+    ['-ni', '-F', wavPath, '-r', String(sampleRate), sf2, midiPath],
     { stdio: 'inherit' }
   );
   if (result.status !== 0) {
