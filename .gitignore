@@ -141,3 +141,6 @@ vite.config.ts.timestamp-*
 # macOS
 .DS_Store
 **/.DS_Store
+
+# Local research (do not publish)
+_docs/_research/
