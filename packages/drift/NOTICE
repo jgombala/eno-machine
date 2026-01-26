@@ -1,0 +1,13 @@
+Drift Licensing and Attribution
+
+Drift is licensed under the GNU General Public License v3.0 (GPL-3.0).
+See LICENSE in this directory for full terms.
+
+Drift is an original TypeScript implementation informed by TidalCycles.
+TidalCycles is Copyright (c) Alex McLean and contributors and is licensed
+under GPL-3.0.
+
+Source reference:
+  https://codeberg.org/uzu/tidal
+
+This notice is provided to document provenance and attribution.

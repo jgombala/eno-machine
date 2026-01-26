@@ -14,6 +14,8 @@ This implementation studies and references algorithms from TidalCycles:
 
 Drift is an isolated microservice (separate repository) that maintains GPL-3.0 licensing while enabling proprietary applications to use it via HTTP/JSON communication.
 
+For formal attribution and provenance, see `NOTICE` in this directory.
+
 ## Features
 
 - ✅ Basic pattern primitives (sequence, slow, fast, late, early)
