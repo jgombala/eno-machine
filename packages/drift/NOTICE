@@ -3,6 +3,8 @@ Drift Licensing and Attribution
 Drift is licensed under the GNU General Public License v3.0 (GPL-3.0).
 See LICENSE in this directory for full terms.
 
+Copyright (c) 2026 Jeff Gombala
+
 Drift is an original TypeScript implementation informed by TidalCycles.
 TidalCycles is Copyright (c) Alex McLean and contributors and is licensed
 under GPL-3.0.
