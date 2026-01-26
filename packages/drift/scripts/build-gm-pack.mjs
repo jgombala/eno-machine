@@ -88,15 +88,53 @@ function ensureFileExists(filePath) {
 }
 
 function writeMidi(program, note, outPath) {
-  const midi = [
-    'MFile 1 1 480',
-    'MTrk',
-    `0 PrCh ch=1 p=${program}`,
-    `0 On ch=1 n=${note} v=100`,
-    '960 Off ch=1 n=' + note + ' v=0',
-    '960 Meta TrkEnd',
-  ].join('\n');
-  fs.writeFileSync(outPath, midi, 'utf8');
+  const division = 480;
+
+  function writeVarLen(value) {
+    let buffer = value & 0x7f;
+    const bytes = [];
+    while ((value >>= 7) > 0) {
+      buffer <<= 8;
+      buffer |= (value & 0x7f) | 0x80;
+    }
+    while (true) {
+      bytes.push(buffer & 0xff);
+      if (buffer & 0x80) {
+        buffer >>= 8;
+      } else {
+        break;
+      }
+    }
+    return bytes;
+  }
+
+  const events = [];
+  events.push(...writeVarLen(0), 0xc0, program); // Program change
+  events.push(...writeVarLen(0), 0x90, note, 0x64); // Note on
+  events.push(...writeVarLen(960), 0x80, note, 0x40); // Note off
+  events.push(...writeVarLen(0), 0xff, 0x2f, 0x00); // End of track
+
+  const header = Buffer.from([
+    0x4d, 0x54, 0x68, 0x64, // MThd
+    0x00, 0x00, 0x00, 0x06, // header length
+    0x00, 0x00, // format 0
+    0x00, 0x01, // one track
+    (division >> 8) & 0xff,
+    division & 0xff,
+  ]);
+
+  const trackLength = events.length;
+  const trackHeader = Buffer.from([
+    0x4d, 0x54, 0x72, 0x6b, // MTrk
+    (trackLength >> 24) & 0xff,
+    (trackLength >> 16) & 0xff,
+    (trackLength >> 8) & 0xff,
+    trackLength & 0xff,
+  ]);
+
+  const trackData = Buffer.from(events);
+  const midi = Buffer.concat([header, trackHeader, trackData]);
+  fs.writeFileSync(outPath, midi);
 }
 
 function renderNote({ sf2, midiPath, wavPath, sampleRate }) {
