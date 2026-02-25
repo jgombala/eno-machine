@@ -20,6 +20,7 @@ import * as path from 'path';
 
 interface BenchmarkResult {
   success: boolean;
+  startCycle: number;
   errors: string[];
   warnings: string[];
   oscMessages: any[];
@@ -51,19 +52,18 @@ class MockOSCClient extends OSCClient {
   }
 }
 
-export async function runCoastlineBenchmark(): Promise<BenchmarkResult> {
+export async function runCoastlineBenchmark(startCycle: number = 0): Promise<BenchmarkResult> {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const outputDir = path.join(__dirname, '../../output/coastline');
-  const startCycle = 16;
+  const outputDir = path.join(__dirname, 'output');
   
   // Ensure output directory exists
   if (!fs.existsSync(outputDir)) {
     fs.mkdirSync(outputDir, { recursive: true });
   }
 
-  const traceFile = path.join(outputDir, `trace-${timestamp}.log`);
-  const oscFile = path.join(outputDir, `osc-${timestamp}.json`);
-  const summaryFile = path.join(outputDir, `summary-${timestamp}.txt`);
+  const traceFile = path.join(outputDir, `trace-cycle${startCycle}-${timestamp}.log`);
+  const oscFile = path.join(outputDir, `osc-cycle${startCycle}-${timestamp}.json`);
+  const summaryFile = path.join(outputDir, `summary-cycle${startCycle}-${timestamp}.txt`);
 
   const logger = pino(
     { level: 'debug' },
@@ -72,6 +72,7 @@ export async function runCoastlineBenchmark(): Promise<BenchmarkResult> {
 
   const result: BenchmarkResult = {
     success: false,
+    startCycle,
     errors: [],
     warnings: [],
     oscMessages: [],
@@ -124,8 +125,7 @@ export async function runCoastlineBenchmark(): Promise<BenchmarkResult> {
     }
 
     // Query patterns for 4 cycles and measure execution time
-    const cps = config.meta?.cps || 1.0;
-    const cycleLength = 1.0 / cps;
+    const cycleLength = 1.0;
     const execStart = performance.now();
 
     for (let cycle = 0; cycle < result.stats.cyclesTested; cycle++) {
@@ -175,14 +175,50 @@ export async function runCoastlineBenchmark(): Promise<BenchmarkResult> {
       result.warnings.push('No instruments triggered');
     }
 
-    // Check for expected features
-    const expectedParams = ['fm', 'lpf', 'room', 'delay', 'gain', 'shape', 'phaser', 'lpq'];
-    const missingParams = expectedParams.filter(p => !result.stats.parametersCovered.has(p));
-    if (missingParams.length > 0) {
-      result.warnings.push(`Missing expected parameters: ${missingParams.join(', ')}`);
+    const requireFullParams = startCycle > 0;
+
+    // Check for expected features (skip when we intentionally start at cycle 0)
+    if (requireFullParams) {
+      const expectedParams = ['fm', 'lpf', 'room', 'delay', 'gain', 'shape', 'phaserrate', 'phaserdepth', 'lpq'];
+      const missingParams = expectedParams.filter(p => !result.stats.parametersCovered.has(p));
+      if (missingParams.length > 0) {
+        result.warnings.push(`Missing expected parameters: ${missingParams.join(', ')}`);
+      }
     }
 
-    result.success = result.errors.length === 0;
+    // Validate event count (skip strict checks for cycle-0 parity runs)
+    if (requireFullParams) {
+      const minEvents = 150;
+      const maxEvents = 400;
+      if (result.stats.totalEvents < minEvents) {
+        result.warnings.push(`Too few events: ${result.stats.totalEvents} (expected ${minEvents}-${maxEvents})`);
+      } else if (result.stats.totalEvents > maxEvents) {
+        result.warnings.push(`Too many events: ${result.stats.totalEvents} (expected ${minEvents}-${maxEvents})`);
+      }
+    }
+
+    // Validate instruments (should have at least 5 different instruments)
+    const minInstruments = 5;
+    if (result.stats.uniqueInstruments.size < minInstruments) {
+      result.warnings.push(`Too few instruments: ${result.stats.uniqueInstruments.size} (expected at least ${minInstruments})`);
+    }
+
+    // Check for modulation (fm and lpf values should vary)
+    const fmValues = new Set(mockOSC.messages.filter(m => m.params.fm).map(m => m.params.fm));
+    const lpfValues = new Set(mockOSC.messages.filter(m => m.params.lpf).map(m => m.params.lpf));
+    
+    if (fmValues.size <= 1 && mockOSC.messages.some(m => m.params.fm)) {
+      result.warnings.push('FM modulation not varying (should be sine wave)');
+    }
+    
+    if (lpfValues.size <= 1 && mockOSC.messages.some(m => m.params.lpf)) {
+      result.warnings.push('LPF modulation not varying (should be sine wave)');
+    }
+
+    // Success only if no errors AND critical parameters present
+    const criticalParams = ['fm', 'lpf'];
+    const hasCriticalParams = !requireFullParams || criticalParams.every(p => result.stats.parametersCovered.has(p));
+    result.success = result.errors.length === 0 && hasCriticalParams;
 
     // Write summary to file
     const summary = generateSummary(result);
@@ -206,6 +242,7 @@ function generateSummary(result: BenchmarkResult): string {
   lines.push('');
   lines.push(`Status: ${result.success ? 'PASS ✅' : 'FAIL ❌'}`);
   lines.push(`Timestamp: ${new Date().toISOString()}`);
+  lines.push(`Start Cycle:        ${result.startCycle}`);
   lines.push('');
   lines.push('-'.repeat(80));
   lines.push('PERFORMANCE METRICS');
@@ -261,9 +298,11 @@ function generateSummary(result: BenchmarkResult): string {
 
 // Run if called directly
 if (require.main === module) {
-  runCoastlineBenchmark().then(result => {
-    const summary = generateSummary(result);
-    console.log('\n' + summary);
-    process.exitCode = result.success ? 0 : 1;
-  });
+  (async () => {
+    const baseline = await runCoastlineBenchmark(0);
+    const later = await runCoastlineBenchmark(8);
+    console.log('\n' + generateSummary(baseline));
+    console.log('\n' + generateSummary(later));
+    process.exitCode = baseline.success && later.success ? 0 : 1;
+  })();
 }

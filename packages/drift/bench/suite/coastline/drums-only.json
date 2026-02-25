@@ -1,0 +1,95 @@
+{
+  "meta": {
+    "version": "1.0",
+    "title": "Coastline Drums Only",
+    "cps": 0.75,
+    "defaultInstrument": "default",
+    "resetCycle": true,
+    "traceEvents": true,
+    "traceFile": "/tmp/drift-drums-trace.log"
+  },
+  "gainProfile": "boosted",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "stack",
+        "name": "DRUMS",
+        "children": [
+          {
+            "type": "layer",
+            "name": "kick",
+            "source": {
+              "type": "sequence",
+              "pattern": "bd"
+            },
+            "params": {
+              "bank": "crate"
+            },
+            "transformations": [
+              {
+                "func": "struct",
+                "args": [
+                  {
+                    "type": "sequence",
+                    "pattern": "<[x*<1 2> [~@3 x]] x>"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "layer",
+            "name": "snare_rim",
+            "source": {
+              "type": "sequence",
+              "pattern": "~ [rim, sd:<2 3>]"
+            },
+            "params": {
+              "bank": "crate",
+              "room": {
+                "type": "sequence",
+                "pattern": "<0 .2>"
+              }
+            }
+          },
+          {
+            "type": "layer",
+            "name": "hihat",
+            "source": {
+              "type": "sequence",
+              "pattern": "[0 <1 3>]*<2!3 4>"
+            },
+            "instrument": "hh",
+            "params": {
+              "bank": "crate"
+            }
+          },
+          {
+            "type": "layer",
+            "name": "ride",
+            "source": {
+              "type": "sequence",
+              "pattern": "rd:<1!3 2>*2"
+            },
+            "params": {
+              "bank": "crate",
+              "gain": 0.5
+            },
+            "transformations": [
+              {
+                "func": "mask",
+                "args": [
+                  {
+                    "type": "sequence",
+                    "pattern": "<0 0 1 1>/16"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

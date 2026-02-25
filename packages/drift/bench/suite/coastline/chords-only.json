@@ -1,0 +1,55 @@
+{
+  "meta": {
+    "version": "1.0",
+    "title": "Coastline Chords Only",
+    "cps": 0.75,
+    "defaultInstrument": "default",
+    "resetCycle": true
+  },
+  "definitions": {
+    "chords": {
+      "type": "sequence",
+      "pattern": "<Bbm9 Fm9>/4",
+      "transformations": [
+        {
+          "func": "dict",
+          "args": [
+            "ireal"
+          ]
+        }
+      ]
+    }
+  },
+  "fxProfile": "lush",
+  "gainProfile": "boosted",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "layer",
+        "name": "CHORDS",
+        "source": {
+          "type": "ref",
+          "name": "chords"
+        },
+        "instrument": "gm_epiano1:1",
+        "params": {
+          "phaser": 4,
+          "room": 0.5
+        },
+        "transformations": [
+          {
+            "func": "offset",
+            "args": [
+              -1
+            ]
+          },
+          {
+            "func": "voicing",
+            "args": []
+          }
+        ]
+      }
+    ]
+  }
+}

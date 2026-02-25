@@ -95,7 +95,7 @@ We need to:
 
 ```bash
 # Run benchmark (skips the initial masked cycles)
-npx tsx src/bench/suite/coastline/coastline-bench.ts
+npx tsx bench/suite/coastline/coastline-bench.ts
 ```
 
 ## Output Files

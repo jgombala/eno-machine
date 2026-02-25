@@ -1,0 +1,127 @@
+{
+  "meta": {
+    "version": "1.0",
+    "title": "Coastline Lead Only - LFO",
+    "cps": 0.75,
+    "defaultInstrument": "default",
+    "resetCycle": true,
+    "traceEvents": true,
+    "traceFile": "/tmp/drift-lead-lfo-trace.log"
+  },
+  "definitions": {
+    "chords": {
+      "type": "sequence",
+      "pattern": "<Bbm9 Fm9>/4",
+      "transformations": [
+        {
+          "func": "dict",
+          "args": [
+            "ireal"
+          ]
+        }
+      ]
+    }
+  },
+  "gainProfile": "boosted",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "layer",
+        "name": "LEAD",
+        "source": {
+          "type": "ref",
+          "name": "chords"
+        },
+        "params": {
+          "room": 0.75,
+          "shape": 0.3,
+          "delay": 0.25,
+          "fm": {
+            "type": "multiply",
+            "left": {
+              "type": "literal",
+              "value": 1
+            },
+            "right": {
+              "type": "signal",
+              "signal": "sine",
+              "range": [
+                3,
+                8
+              ],
+              "transformations": [
+                {
+                  "func": "slow",
+                  "args": [
+                    8
+                  ]
+                }
+              ]
+            }
+          },
+          "lpf": {
+            "type": "multiply",
+            "left": {
+              "type": "literal",
+              "value": 1
+            },
+            "right": {
+              "type": "signal",
+              "signal": "sine",
+              "range": [
+                500,
+                1000
+              ],
+              "transformations": [
+                {
+                  "func": "slow",
+                  "args": [
+                    8
+                  ]
+                }
+              ]
+            }
+          },
+          "lpq": 5,
+          "gain": {
+            "type": "multiply",
+            "left": {
+              "type": "literal",
+              "value": 1
+            },
+            "right": {
+              "type": "signal",
+              "signal": "perlin",
+              "range": [
+                0.6,
+                0.9
+              ]
+            }
+          }
+        },
+        "transformations": [
+          {
+            "func": "n",
+            "args": [
+              {
+                "type": "sequence",
+                "pattern": "[0 <4 3 <2 5>>*2](<3 5>,8)"
+              }
+            ]
+          },
+          {
+            "func": "anchor",
+            "args": [
+              "D5"
+            ]
+          },
+          {
+            "func": "voicing",
+            "args": []
+          }
+        ]
+      }
+    ]
+  }
+}

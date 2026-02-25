@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "version": "1.0",
+    "title": "Coastline Lead Only - core segment clip room",
+    "cps": 0.75,
+    "defaultInstrument": "default",
+    "resetCycle": true,
+    "traceEvents": true,
+    "traceTiming": true,
+    "traceFile": "/tmp/drift-lead-core-segment-clip-room-trace.log",
+    "traceOscFile": "/tmp/drift-lead-core-segment-clip-room-osc.log"
+  },
+  "definitions": {
+    "chords": {
+      "type": "sequence",
+      "pattern": "<Bbm9 Fm9>/4",
+      "transformations": [
+        {
+          "func": "dict",
+          "args": [
+            "ireal"
+          ]
+        }
+      ]
+    }
+  },
+  "gainProfile": "boosted",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "layer",
+        "name": "LEAD",
+        "source": {
+          "type": "ref",
+          "name": "chords"
+        },
+        "transformations": [
+          {
+            "func": "n",
+            "args": [
+              {
+                "type": "sequence",
+                "pattern": "[0 <4 3 <2 5>>*2](<3 5>,8)"
+              }
+            ]
+          },
+          {
+            "func": "anchor",
+            "args": [
+              "D5"
+            ]
+          },
+          {
+            "func": "voicing",
+            "args": []
+          },
+          {
+            "func": "segment",
+            "args": [
+              4
+            ]
+          },
+          {
+            "func": "clip",
+            "args": [
+              {
+                "type": "signal",
+                "signal": "rand",
+                "range": [
+                  0.4,
+                  0.8
+                ]
+              }
+            ]
+          },
+          {
+            "func": "room",
+            "args": [
+              0.75
+            ]
+          },
+          {
+            "func": "shape",
+            "args": [
+              0.3
+            ]
+          },
+          {
+            "func": "delay",
+            "args": [
+              0.25
+            ]
+          },
+          {
+            "func": "delaytime",
+            "args": [
+              0.25
+            ]
+          },
+          {
+            "func": "delayfeedback",
+            "args": [
+              0.5
+            ]
+          },
+          {
+            "func": "rarely",
+            "args": [
+              {
+                "func": "ply",
+                "args": [
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "func": "chunk",
+            "args": [
+              4,
+              {
+                "func": "fast",
+                "args": [
+                  2
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

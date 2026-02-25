@@ -1,5 +1,5 @@
 HASKELL EXECUTION TRACE - COASTLINE CYCLE 0
-Query Arc: (0.0, 1.333) at cps=0.75
+Query Arc: (0.0, 1.0) at cps=0.75
 
 === CHORD DEFINITION ===
 chord "<Bbm9 Fm9>/4"
@@ -43,18 +43,12 @@ Events: [] (empty - masked)
 
 --- Drum Stack Mask ---
 mask (early 0.5 "<[0 1] 1 1 1>/16")
-Cycle 0 with early 0.5: reads from cycle -0.5
-Pattern at -0.5: [0 1] → 0 at start
-All drum events masked out? NO - mask is boolean pattern
-Actually: [0 1] means first half masked, second half not
-Events from 0.0-0.5 masked, 0.5-1.0 pass through
+Cycle 0 with early 0.5: reads from cycle 0.5
+Pattern at 0.5: [0 1] → 0 across the opening cycle (slowcat stretched)
+All drum events masked out in cycle 0.
 
-CORRECTED DRUM EVENTS (after mask):
-  {whole: (0.5, 1.0), part: (0.5, 1.0), s: "bd", bank: "crate"}
-  {whole: (0.5, 1.0), part: (0.5, 1.0), s: "rim", bank: "crate", room: 0.0}
-  {whole: (0.5, 1.0), part: (0.5, 1.0), s: "sd", n: 2, bank: "crate", room: 0.0}
-  {whole: (0.5, 0.75), part: (0.5, 0.75), s: "hh", n: 0, bank: "crate"}
-  {whole: (0.75, 1.0), part: (0.75, 1.0), s: "hh", n: 1, bank: "crate"}
+DRUM EVENTS (after mask):
+  [] (empty - masked)
 
 === LAYER 2: CHORDS ===
 chords # (|+| (-1)) # voicing # s "gm_epiano1:1" # phaser 4 # room 0.5
@@ -63,17 +57,19 @@ Bbm9 notes: [58, 61, 65, 68, 72]
 After offset -1: [57, 60, 64, 67, 71]
 After voicing: (voice leading algorithm - complex, assume same for now)
 Events:
-  {whole: (0.0, 1.333), part: (0.0, 1.333), s: "gm_epiano1", n: 1, note: 57, phaser: 4, room: 0.5}
+  {whole: (0.0, 2.0), part: (0.0, 1.0), s: "gm_epiano1", n: 1, note: 57, phaser: 4, room: 0.5}
   (or multiple events for each note in chord)
 
 === LAYER 3: BASS ===
 n "<0!3 1*2>" # set chords # mode "root:g2" # voicing # s "gm_acoustic_bass"
 
-Cycle 0: n=0 (first of 3 cycles)
+Cycle 0: n=0 (first of 3 steps)
 set chords: combines with chord pattern
 mode "root:g2": sets root to G2 (MIDI 43)
 Events:
-  {whole: (0.0, 1.333), part: (0.0, 1.333), s: "gm_acoustic_bass", note: 43}
+  {whole: (0.0, 0.333), part: (0.0, 0.333), s: "gm_acoustic_bass", note: 43}
+  {whole: (0.333, 0.667), part: (0.333, 0.667), s: "gm_acoustic_bass", note: 43}
+  {whole: (0.667, 1.0), part: (0.667, 1.0), s: "gm_acoustic_bass", note: 43}
 
 === LAYER 4: MELODY ===
 chords # n "[0 <4 3 <2 5>>*2](<3 5>,8)"
@@ -125,9 +121,9 @@ late "[0 .01]*2": adds more latency
 size 4: reverb size
 
 === TOTAL EVENTS CYCLE 0 ===
-5 drum events (after mask)
+0 drum events (after mask)
 1 chord event
 1 bass event
 0 melody events (masked)
 
-TOTAL: 7 events
+TOTAL: 2 events

@@ -5,6 +5,8 @@ coverage/
 .env
 .DS_Store
 .sample-cache/
+bench/suite/coastline/output/
+bench/suite/coastline/hs-gen/
 
 # TidalCycles reference (full git repo)
 reference-tidal/

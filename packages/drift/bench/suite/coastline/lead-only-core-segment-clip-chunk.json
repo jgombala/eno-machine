@@ -1,0 +1,91 @@
+{
+  "meta": {
+    "version": "1.0",
+    "title": "Coastline Lead Only - core segment clip chunk",
+    "cps": 0.75,
+    "defaultInstrument": "default",
+    "resetCycle": true,
+    "traceEvents": true,
+    "traceFile": "/tmp/drift-lead-core-segment-clip-chunk-trace.log"
+  },
+  "definitions": {
+    "chords": {
+      "type": "sequence",
+      "pattern": "<Bbm9 Fm9>/4",
+      "transformations": [
+        {
+          "func": "dict",
+          "args": [
+            "ireal"
+          ]
+        }
+      ]
+    }
+  },
+  "gainProfile": "boosted",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "layer",
+        "name": "LEAD",
+        "source": {
+          "type": "ref",
+          "name": "chords"
+        },
+        "transformations": [
+          {
+            "func": "n",
+            "args": [
+              {
+                "type": "sequence",
+                "pattern": "[0 <4 3 <2 5>>*2](<3 5>,8)"
+              }
+            ]
+          },
+          {
+            "func": "anchor",
+            "args": [
+              "D5"
+            ]
+          },
+          {
+            "func": "voicing",
+            "args": []
+          },
+          {
+            "func": "segment",
+            "args": [
+              4
+            ]
+          },
+          {
+            "func": "clip",
+            "args": [
+              {
+                "type": "signal",
+                "signal": "rand",
+                "range": [
+                  0.4,
+                  0.8
+                ]
+              }
+            ]
+          },
+          {
+            "func": "chunk",
+            "args": [
+              4,
+              {
+                "func": "fast",
+                "args": [
+                  2
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

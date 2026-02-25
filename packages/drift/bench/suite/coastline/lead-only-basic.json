@@ -1,0 +1,66 @@
+{
+  "meta": {
+    "version": "1.0",
+    "title": "Coastline Lead Only - Basic",
+    "cps": 0.75,
+    "defaultInstrument": "default",
+    "resetCycle": true,
+    "traceEvents": true,
+    "traceFile": "/tmp/drift-lead-basic-trace.log"
+  },
+  "definitions": {
+    "chords": {
+      "type": "sequence",
+      "pattern": "<Bbm9 Fm9>/4",
+      "transformations": [
+        {
+          "func": "dict",
+          "args": [
+            "ireal"
+          ]
+        }
+      ]
+    }
+  },
+  "gainProfile": "boosted",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "layer",
+        "name": "LEAD",
+        "source": {
+          "type": "ref",
+          "name": "chords"
+        },
+        "params": {
+          "room": 0.75,
+          "shape": 0.3,
+          "delay": 0.25,
+          "lpq": 5
+        },
+        "transformations": [
+          {
+            "func": "n",
+            "args": [
+              {
+                "type": "sequence",
+                "pattern": "[0 <4 3 <2 5>>*2](<3 5>,8)"
+              }
+            ]
+          },
+          {
+            "func": "anchor",
+            "args": [
+              "D5"
+            ]
+          },
+          {
+            "func": "voicing",
+            "args": []
+          }
+        ]
+      }
+    ]
+  }
+}

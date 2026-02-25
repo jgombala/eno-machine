@@ -96,13 +96,13 @@ main = do
   
   -- Set CPS
   let cps = 0.75
-  let cycleLength = 1.0 / cps
+  let cycleLength = 1.0
   
-  -- Capture 4 cycles
-  let cycles = 4
+  -- Capture cycles 0-3 and 8-11 for parity checks
+  let cycles = [0..3] ++ [8..11]
   let messages = concat 
         [ capturePattern coastlinePattern (Arc (fromIntegral c * cycleLength) (fromIntegral (c + 1) * cycleLength))
-        | c <- [0..cycles-1]
+        | c <- cycles
         ]
   
   -- Write to JSON

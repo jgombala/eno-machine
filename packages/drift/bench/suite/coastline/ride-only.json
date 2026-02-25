@@ -1,0 +1,29 @@
+{
+  "meta": {
+    "version": "1.0",
+    "title": "Coastline Ride Only",
+    "cps": 0.75,
+    "defaultInstrument": "default",
+    "resetCycle": true,
+    "traceEvents": true,
+    "traceFile": "/tmp/drift-ride-trace.log"
+  },
+  "gainProfile": "boosted",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "layer",
+        "name": "ride",
+        "source": {
+          "type": "sequence",
+          "pattern": "rd:<1!3 2>*2"
+        },
+        "params": {
+          "bank": "crate",
+          "gain": 0.5
+        }
+      }
+    ]
+  }
+}

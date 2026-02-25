@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "version": "1.0",
+    "title": "Coastline Bass Only",
+    "cps": 0.75,
+    "defaultInstrument": "default",
+    "resetCycle": true,
+    "traceEvents": true,
+    "traceFile": "/tmp/drift-bass-trace.log"
+  },
+  "definitions": {
+    "chords": {
+      "type": "sequence",
+      "pattern": "<Bbm9 Fm9>/4",
+      "transformations": [
+        {
+          "func": "dict",
+          "args": [
+            "ireal"
+          ]
+        }
+      ]
+    }
+  },
+  "gainProfile": "boosted",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "layer",
+        "name": "BASS",
+        "source": {
+          "type": "sequence",
+          "pattern": "<0!3 1*2>"
+        },
+        "instrument": "gm_acoustic_bass",
+        "transformations": [
+          {
+            "func": "set",
+            "args": [
+              {
+                "type": "ref",
+                "name": "chords"
+              }
+            ]
+          },
+          {
+            "func": "mode",
+            "args": [
+              "root:g2"
+            ]
+          },
+          {
+            "func": "voicing",
+            "args": []
+          }
+        ]
+      }
+    ]
+  }
+}

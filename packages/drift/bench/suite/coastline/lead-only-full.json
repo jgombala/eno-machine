@@ -1,0 +1,168 @@
+{
+  "meta": {
+    "version": "1.0",
+    "title": "Coastline Lead Only - full chain",
+    "cps": 0.75,
+    "defaultInstrument": "default",
+    "fxProfile": "lush",
+    "resetCycle": true,
+    "traceEvents": true,
+    "traceFile": "/tmp/drift-lead-full-trace.log"
+  },
+  "definitions": {
+    "chords": {
+      "type": "sequence",
+      "pattern": "<Bbm9 Fm9>/4",
+      "transformations": [
+        {
+          "func": "dict",
+          "args": [
+            "ireal"
+          ]
+        }
+      ]
+    }
+  },
+  "gainProfile": "boosted",
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "layer",
+        "name": "LEAD",
+        "source": {
+          "type": "ref",
+          "name": "chords"
+        },
+        "params": {
+          "room": 0.75,
+          "fm": {
+            "type": "multiply",
+            "left": {
+              "type": "literal",
+              "value": 1
+            },
+            "right": {
+              "type": "signal",
+              "signal": "sine",
+              "range": [
+                3,
+                8
+              ],
+              "transformations": [
+                {
+                  "func": "slow",
+                  "args": [
+                    8
+                  ]
+                }
+              ]
+            }
+          },
+          "lpf": {
+            "type": "multiply",
+            "left": {
+              "type": "literal",
+              "value": 1
+            },
+            "right": {
+              "type": "signal",
+              "signal": "sine",
+              "range": [
+                500,
+                1000
+              ],
+              "transformations": [
+                {
+                  "func": "slow",
+                  "args": [
+                    8
+                  ]
+                }
+              ]
+            }
+          },
+          "lpq": 5,
+          "gain": {
+            "type": "multiply",
+            "left": {
+              "type": "literal",
+              "value": 1
+            },
+            "right": {
+              "type": "signal",
+              "signal": "perlin",
+              "range": [
+                0.6,
+                0.9
+              ]
+            }
+          }
+        },
+        "transformations": [
+          {
+            "func": "n",
+            "args": [
+              {
+                "type": "sequence",
+                "pattern": "[0 <4 3 <2 5>>*2](<3 5>,8)"
+              }
+            ]
+          },
+          {
+            "func": "anchor",
+            "args": [
+              "D5"
+            ]
+          },
+          {
+            "func": "voicing",
+            "args": []
+          },
+          {
+            "func": "segment",
+            "args": [
+              4
+            ]
+          },
+          {
+            "func": "clip",
+            "args": [
+              {
+                "type": "signal",
+                "signal": "rand",
+                "range": [
+                  0.4,
+                  0.8
+                ]
+              }
+            ]
+          },
+          {
+            "func": "rarely",
+            "args": [
+              {
+                "func": "ply",
+                "args": [
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "func": "chunk",
+            "args": [
+              4,
+              {
+                "func": "fast",
+                "args": [
+                  2
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
