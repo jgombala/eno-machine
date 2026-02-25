@@ -153,3 +153,6 @@ _docs/
 
 # Local agent config
 AGENTS.md
+
+.cabal/
+.vite/
