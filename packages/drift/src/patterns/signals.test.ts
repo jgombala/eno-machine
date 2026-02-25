@@ -405,10 +405,10 @@ describe('Signal Generators', () => {
   });
 
   describe('timeToRand', () => {
-    it('should return 0.5 for time 0', () => {
+    it('should return 0 for time 0', () => {
       const rand = timeToRand(0);
       
-      expect(rand).toBe(0.5);
+      expect(rand).toBe(0);
     });
 
     it('should return value in [0, 1) for other times', () => {
@@ -431,7 +431,7 @@ describe('Signal Generators', () => {
       const rands = timeToRands(1.5, 5);
       
       expect(rands).toHaveLength(5);
-      expect(rands.every(r => r >= 0 && r < 1)).toBe(true);
+      expect(rands.every(r => Math.abs(r) < 1)).toBe(true);
     });
 
     it('should return empty array for n <= 0', () => {
@@ -440,11 +440,11 @@ describe('Signal Generators', () => {
       expect(rands).toHaveLength(0);
     });
 
-    it('should use special seed for time 0', () => {
+    it('should generate values for time 0', () => {
       const rands = timeToRands(0, 3);
       
       expect(rands).toHaveLength(3);
-      expect(rands.every(r => r >= 0 && r < 1)).toBe(true);
+      expect(rands.every(r => Math.abs(r) < 1)).toBe(true);
     });
   });
 });

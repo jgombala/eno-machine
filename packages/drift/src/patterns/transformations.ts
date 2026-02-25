@@ -206,7 +206,15 @@ export function chunk<T>(
   for (let i = 0; i < n; i++) {
     const start = i / n;
     const end = (i + 1) / n;
-    chunks.push(within(start, end, transform, pattern));
+    const transformed = transform(pattern);
+    const windowed = filterWhen(
+      (t) => {
+        const pos = cyclePos(t);
+        return pos >= start && pos < end;
+      },
+      transformed
+    );
+    chunks.push(windowed);
   }
   
   // Stack all chunks together
@@ -343,10 +351,12 @@ export function ply<T>(n: number, pattern: Pattern<T>): Pattern<T> {
     for (const event of events) {
       const eventDur = event.whole.end - event.whole.begin;
       const subDur = eventDur / n;
+      const value = scaleEventValue(event.value, n);
       
       for (let i = 0; i < n; i++) {
         result.push({
           ...event,
+          value,
           whole: {
             begin: event.whole.begin + i * subDur,
             end: event.whole.begin + (i + 1) * subDur,
@@ -361,6 +371,42 @@ export function ply<T>(n: number, pattern: Pattern<T>): Pattern<T> {
     
     return result;
   };
+}
+
+function scaleEventValue<T>(value: T, factor: number): T {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return value;
+  }
+  const wrapped = value as Record<string, unknown>;
+  const next: Record<string, unknown> = { ...wrapped };
+
+  if (typeof next.legato === 'number') {
+    next.legato = next.legato / factor;
+  }
+  if (next._controls && typeof next._controls === 'object' && !Array.isArray(next._controls)) {
+    const controls = { ...(next._controls as Record<string, unknown>) };
+    if (controls.legato !== undefined) {
+      controls.legato = scaleControl(controls.legato, factor);
+    }
+    next._controls = controls;
+  }
+
+  return next as T;
+}
+
+function scaleControl(control: unknown, factor: number): unknown {
+  if (typeof control === 'number') {
+    return control / factor;
+  }
+  if (typeof control === 'function') {
+    const pattern = control as Pattern<unknown>;
+    return (arc: Span): Event<unknown>[] =>
+      pattern(arc).map((event) => ({
+        ...event,
+        value: typeof event.value === 'number' ? event.value / factor : event.value,
+      }));
+  }
+  return control;
 }
 
 /**
@@ -379,39 +425,48 @@ export function ply<T>(n: number, pattern: Pattern<T>): Pattern<T> {
 export function segment<T>(n: number, pattern: Pattern<T>): Pattern<T> {
   return (arc: Span): Event<T>[] => {
     const result: Event<T>[] = [];
-    
+
+    const valueAtTime = (time: Time): T | undefined => {
+      const sampleArc: Span = { begin: time, end: time + 1e-6 };
+      const events = pattern(sampleArc);
+      if (events.length === 0) {
+        return undefined;
+      }
+      const match = events.find((event) => event.whole.begin <= time && event.whole.end > time);
+      return match ? match.value : events[0].value;
+    };
+
     // For each segment in the query arc
     const startSeg = Math.floor(arc.begin * n);
     const endSeg = Math.ceil(arc.end * n);
-    
+
     for (let i = startSeg; i < endSeg; i++) {
       const segStart = i / n;
       const segEnd = (i + 1) / n;
-      
-      // Query pattern at this segment
+
+      const value = valueAtTime(segStart);
+      if (value === undefined) {
+        continue;
+      }
+
       const segArc: Span = {
         begin: Math.max(arc.begin, segStart),
         end: Math.min(arc.end, segEnd),
       };
-      
-      const events = pattern(segArc);
-      if (events.length > 0) {
-        // Take first event and constrain to segment
-        const event = events[0];
-        result.push({
-          ...event,
-          whole: {
-            begin: segStart,
-            end: segEnd,
-          },
-          part: {
-            begin: segArc.begin,
-            end: segArc.end,
-          },
-        });
-      }
+
+      result.push({
+        value,
+        whole: {
+          begin: segStart,
+          end: segEnd,
+        },
+        part: {
+          begin: segArc.begin,
+          end: segArc.end,
+        },
+      });
     }
-    
+
     return result;
   };
 }

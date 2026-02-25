@@ -40,6 +40,7 @@ type ParseResult<T> =
 interface WeightedPattern {
   pattern: Pattern<unknown>;
   weight: number;
+  repeat: number;
 }
 
 const fastBy = P.patternify((n: number, pattern: Pattern<unknown>) => P.fast(n, pattern));
@@ -157,25 +158,26 @@ export class MiniNotationParser {
     }
 
     const { value: elements, state: currentState } = elementsResult;
+    const expandedElements = this.expandRepeatElements(elements);
 
-    if (elements.length === 0) {
+    if (expandedElements.length === 0) {
       return { success: true, value: () => [], state: currentState };
     }
 
-    if (elements.length === 1) {
-      return { success: true, value: elements[0].pattern, state: currentState };
+    if (expandedElements.length === 1) {
+      return { success: true, value: expandedElements[0].pattern, state: currentState };
     }
 
-    const hasWeights = elements.some((element) => element.weight !== 1);
+    const hasWeights = expandedElements.some((element) => element.weight !== 1);
     if (hasWeights) {
       return {
         success: true,
-        value: P.timeCat(elements.map((element) => [element.weight, element.pattern])),
+        value: P.timeCat(expandedElements.map((element) => [element.weight, element.pattern])),
         state: currentState,
       };
     }
 
-    return { success: true, value: P.fastcat(...elements.map((element) => element.pattern)), state: currentState };
+    return { success: true, value: P.fastcat(...expandedElements.map((element) => element.pattern)), state: currentState };
   }
 
   private parseElements(state: ParseState, stopChars: string[]): ParseResult<WeightedPattern[]> {
@@ -308,7 +310,7 @@ export class MiniNotationParser {
     }
 
     currentState = { ...currentState, pos: currentState.pos + 1 };
-    const elements = elementsResult.value;
+    const elements = this.expandRepeatElements(elementsResult.value);
 
     if (elements.length === 0) {
       return { success: true, value: () => [], state: currentState };
@@ -321,7 +323,9 @@ export class MiniNotationParser {
     const patterns = elements.map((element) =>
       element.weight === 1 ? element.pattern : P.slow(element.weight, element.pattern)
     );
-    return { success: true, value: P.slowcat(...patterns), state: currentState };
+    const slowcatPattern = P.slowcat(...patterns) as Pattern<unknown> & { __slowcatLength?: number };
+    slowcatPattern.__slowcatLength = elements.reduce((sum, element) => sum + element.weight, 0);
+    return { success: true, value: slowcatPattern, state: currentState };
   }
 
   private parseStackGroup(state: ParseState, openChar: string, closeChar: string): ParseResult<Pattern<unknown>> {
@@ -429,6 +433,7 @@ export class MiniNotationParser {
     let currentState = state;
     let currentPattern = pattern;
     let weight = 1;
+    let repeat = 1;
 
     while (currentState.pos < currentState.input.length) {
       const char = currentState.input[currentState.pos];
@@ -453,7 +458,9 @@ export class MiniNotationParser {
         currentState = { ...currentState, pos: currentState.pos + 1 };
         const countResult = this.parseModifierNumber(currentState);
         const count = countResult.success ? Math.floor(countResult.value) : 2;
-        currentPattern = P.fastcat(...Array(count).fill(currentPattern));
+        if (count > 1) {
+          repeat *= count;
+        }
         currentState = countResult.success ? countResult.state : currentState;
       } else if (char === '@') {
         currentState = { ...currentState, pos: currentState.pos + 1 };
@@ -479,7 +486,18 @@ export class MiniNotationParser {
       }
     }
 
-    return { success: true, value: { pattern: currentPattern, weight }, state: currentState };
+    return { success: true, value: { pattern: currentPattern, weight, repeat }, state: currentState };
+  }
+
+  private expandRepeatElements(elements: WeightedPattern[]): WeightedPattern[] {
+    const expanded: WeightedPattern[] = [];
+    for (const element of elements) {
+      const repeat = Math.max(1, Math.floor(element.repeat || 1));
+      for (let i = 0; i < repeat; i += 1) {
+        expanded.push({ pattern: element.pattern, weight: element.weight, repeat: 1 });
+      }
+    }
+    return expanded;
   }
 
   private parseEuclid(state: ParseState, pattern: Pattern<unknown>): ParseResult<Pattern<unknown>> {
@@ -585,7 +603,10 @@ export class MiniNotationParser {
     return { success: true, value, state: currentState };
   }
 
-  private coerceNumberPattern(pattern: Pattern<unknown>): Pattern<number> {
+  private coerceNumberPattern(pattern: Pattern<unknown> | number): Pattern<number> {
+    if (typeof pattern === 'number') {
+      return P.sequence([pattern]);
+    }
     return (arc) =>
       pattern(arc).map((event) => ({
         ...event,

@@ -1,0 +1,14 @@
+{
+  "lush": {
+    "room": { "size": 0.98, "legato": 2 },
+    "phaser": { "phaserdepth": 0.75, "phasercenter": 1000, "phasersweep": 2000 }
+  },
+  "ambient": {
+    "room": { "size": 0.98, "legato": 3 },
+    "phaser": { "phaserdepth": 0.6, "phasercenter": 700, "phasersweep": 1500 }
+  },
+  "tight": {
+    "room": { "size": 0.25, "legato": 1.1 },
+    "phaser": { "phaserdepth": 0.4, "phasercenter": 1200, "phasersweep": 800 }
+  }
+}

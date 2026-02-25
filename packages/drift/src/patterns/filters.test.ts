@@ -7,6 +7,7 @@ import { filterValues, mask, struct, degradeBy, degrade, degradeOverBy } from '.
 import { sequence, pure } from './primitives';
 import { euclid } from './euclidean';
 import { Span } from '../types';
+import { MiniNotationParser } from '../parser';
 
 describe('Pattern Filters', () => {
   describe('filterValues', () => {
@@ -89,6 +90,24 @@ describe('Pattern Filters', () => {
       const events = masked(arc);
       
       expect(events.length).toBeGreaterThan(0);
+    });
+
+    it('should gate events across stretched slowcat masks', () => {
+      const parser = new MiniNotationParser();
+      const maskPattern = parser.parse('<[0 1] 1 1 1>/16');
+      const boolPattern = (arc: Span) =>
+        maskPattern(arc).map((event) => ({
+          ...event,
+          value: event.value !== 0 && event.value !== '0',
+        }));
+
+      const pattern = sequence(['x']);
+      const masked = mask(boolPattern, pattern);
+      const arc: Span = { begin: 0, end: 16 };
+      const events = masked(arc);
+
+      const cycles = events.map((e) => Math.floor(e.whole.begin));
+      expect(cycles).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
     });
   });
 

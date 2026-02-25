@@ -114,6 +114,18 @@ describe('MiniNotationParser', () => {
       expect(cycle0.some((e) => e.value === 0)).toBe(true);
       expect(cycle1.some((e) => e.value === 1)).toBe(true);
     });
+
+    it('should honor replication weight inside slowcat', () => {
+      const pattern = parser.parse('<0!3 1*2>');
+      const arc: Span = { begin: 0, end: 2 };
+      const events = pattern(arc);
+      const spans = events.map((e) => [e.value, e.whole.begin, e.whole.end]);
+
+      expect(spans).toEqual([
+        [0, 0, 1],
+        [0, 1, 2],
+      ]);
+    });
   });
 
   describe('repetition (*)', () => {
@@ -145,6 +157,18 @@ describe('MiniNotationParser', () => {
       
       // 0/2 means slow down by 2 (takes 2 cycles)
       expect(events.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('should stretch slowcat groups evenly across the divisor', () => {
+      const pattern = parser.parse('<0 1>/4');
+      const arc: Span = { begin: 0, end: 8 };
+      const events = pattern(arc);
+      const spans = events.map((e) => [e.value, e.whole.begin, e.whole.end]);
+
+      expect(spans).toEqual([
+        [0, 0, 4],
+        [1, 4, 8],
+      ]);
     });
   });
 

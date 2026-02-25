@@ -16,6 +16,8 @@ import { spawnSync } from 'child_process';
 
 const DEFAULT_INSTRUMENTS = ['gm_acoustic_bass', 'gm_epiano1', 'gm_piano'];
 const DEFAULT_SAMPLE_RATE = 44100;
+const DEFAULT_NOTE_DURATION = 1.0;
+const DEFAULT_VELOCITY = 100;
 
 // GM program numbers (0-based MIDI program numbers).
 const GM_PROGRAMS = {
@@ -60,6 +62,8 @@ const DEFAULT_NOTES = {
   gm_pad8: [48, 55, 60, 67, 72],
 };
 
+const DEFAULT_NOTE_RANGE = [36, 84];
+
 function parseArgs(argv) {
   const args = {};
   for (let i = 2; i < argv.length; i += 1) {
@@ -87,8 +91,9 @@ function ensureFileExists(filePath) {
   }
 }
 
-function writeMidi(program, note, outPath) {
+function writeMidi(program, note, outPath, durationSeconds, velocity) {
   const division = 480;
+  const noteOffTicks = Math.max(1, Math.round(durationSeconds * 960));
 
   function writeVarLen(value) {
     let buffer = value & 0x7f;
@@ -110,8 +115,8 @@ function writeMidi(program, note, outPath) {
 
   const events = [];
   events.push(...writeVarLen(0), 0xc0, program); // Program change
-  events.push(...writeVarLen(0), 0x90, note, 0x64); // Note on
-  events.push(...writeVarLen(960), 0x80, note, 0x40); // Note off
+  events.push(...writeVarLen(0), 0x90, note, velocity); // Note on
+  events.push(...writeVarLen(noteOffTicks), 0x80, note, 0x40); // Note off
   events.push(...writeVarLen(0), 0xff, 0x2f, 0x00); // End of track
 
   const header = Buffer.from([
@@ -158,6 +163,26 @@ function parseNoteList(value) {
     .filter((num) => Number.isFinite(num));
 }
 
+function parseNoteRange(value) {
+  if (!value) {
+    return null;
+  }
+  const match = String(value).match(/^(\d+)\s*-\s*(\d+)$/);
+  if (!match) {
+    fail(`invalid --note-range "${value}" (expected "start-end")`);
+  }
+  const start = Number(match[1]);
+  const end = Number(match[2]);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) {
+    fail(`invalid --note-range "${value}" (expected "start-end")`);
+  }
+  const notes = [];
+  for (let n = start; n <= end; n += 1) {
+    notes.push(n);
+  }
+  return notes;
+}
+
 function main() {
   const args = parseArgs(process.argv);
   const sf2 = args.sf2;
@@ -169,7 +194,10 @@ function main() {
         .filter(Boolean)
     : DEFAULT_INSTRUMENTS;
   const sampleRate = args.rate ? Number(args.rate) : DEFAULT_SAMPLE_RATE;
+  const durationSeconds = args.duration ? Number(args.duration) : DEFAULT_NOTE_DURATION;
+  const velocity = args.velocity ? Number(args.velocity) : DEFAULT_VELOCITY;
   const notesOverride = parseNoteList(args.notes);
+  const noteRangeOverride = parseNoteRange(args['note-range']);
 
   if (!sf2) {
     fail('missing --sf2 path to a SoundFont (.sf2)');
@@ -179,6 +207,12 @@ function main() {
   }
   if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
     fail('invalid --rate sample rate');
+  }
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    fail('invalid --duration seconds');
+  }
+  if (!Number.isFinite(velocity) || velocity < 1 || velocity > 127) {
+    fail('invalid --velocity (1-127)');
   }
 
   ensureFileExists(sf2);
@@ -191,7 +225,12 @@ function main() {
     if (program === undefined) {
       fail(`unknown instrument: ${instrument}`);
     }
-    const notes = notesOverride ?? DEFAULT_NOTES[instrument] ?? DEFAULT_NOTES.gm_piano;
+    const notes =
+      notesOverride ??
+      noteRangeOverride ??
+      (instrument.startsWith('gm_') ? parseNoteRange(DEFAULT_NOTE_RANGE.join('-')) : null) ??
+      DEFAULT_NOTES[instrument] ??
+      DEFAULT_NOTES.gm_piano;
     if (!notes || notes.length === 0) {
       fail(`no notes defined for instrument: ${instrument}`);
     }
@@ -202,7 +241,7 @@ function main() {
     notes.forEach((note) => {
       const midiPath = path.join(tempDir, `${instrument}-${note}.mid`);
       const wavPath = path.join(instrumentDir, `note_${note}.wav`);
-      writeMidi(program, note, midiPath);
+      writeMidi(program, note, midiPath, durationSeconds, velocity);
       renderNote({ sf2, midiPath, wavPath, sampleRate });
       fs.unlinkSync(midiPath);
     });

@@ -20,7 +20,6 @@
 import { Pattern, Span, Time, Event } from '../types';
 import { zoom, compress } from './transformations';
 import { fast, slow, late, stack, pure, rotL } from './primitives';
-import { cat } from './combinators';
 import { squeezeJoin } from './chunking';
 import { patternify2, restart } from './utilities';
 
@@ -169,8 +168,55 @@ export function slowSqueeze<T>(factorPattern: Pattern<number>, pattern: Pattern<
  * Reference: reference-tidal/tidal-core/src/Sound/Tidal/Core.hs (line 580)
  */
 export function repeatCycles<T>(n: number, pattern: Pattern<T>): Pattern<T> {
-  const patterns = Array(n).fill(pattern);
-  return cat(...patterns);
+  if (n <= 0) return pattern;
+
+  // Split queries by cycle so we can map each cycle to its source cycle.
+  const arcCyclesZW = (arc: Span): Span[] => {
+    if (arc.begin === arc.end) {
+      return [arc];
+    }
+    const result: Span[] = [];
+    let current = arc.begin;
+    while (current < arc.end) {
+      const nextSam = Math.floor(current) + 1;
+      const cycleEnd = Math.min(nextSam, arc.end);
+      result.push({ begin: current, end: cycleEnd });
+      current = nextSam;
+    }
+    return result;
+  };
+
+  return (arc: Span): Event<T>[] => {
+    const cycles = arcCyclesZW(arc);
+    const result: Event<T>[] = [];
+
+    for (const cycleArc of cycles) {
+      const cycle = Math.floor(cycleArc.begin);
+      const sourceCycle = Math.floor(cycle / n);
+      const delta = cycle - sourceCycle;
+
+      const shiftedArc: Span = {
+        begin: cycleArc.begin - delta,
+        end: cycleArc.end - delta,
+      };
+
+      const events = pattern(shiftedArc).map((event) => ({
+        ...event,
+        whole: {
+          begin: event.whole.begin + delta,
+          end: event.whole.end + delta,
+        },
+        part: {
+          begin: event.part.begin + delta,
+          end: event.part.end + delta,
+        },
+      }));
+
+      result.push(...events);
+    }
+
+    return result;
+  };
 }
 
 /**

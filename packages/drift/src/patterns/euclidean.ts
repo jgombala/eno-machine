@@ -19,9 +19,10 @@
  */
 
 import { Pattern, Span, Event } from '../types';
-import { fastcat } from './combinators';
+import { fastcat, stack } from './combinators';
 import { pure, rotL } from './primitives';
-import { filterValues } from './filters';
+import { filterValues, mask } from './filters';
+import { segment } from './transformations';
 
 /**
  * Bjorklund algorithm - generates Euclidean rhythms
@@ -88,6 +89,10 @@ export function bjorklund(pulses: number, steps: number): boolean[] {
   return groups.flat();
 }
 
+function rhythmToBoolPattern(rhythm: boolean[]): Pattern<boolean> {
+  return fastcat(...rhythm.map((hit) => pure(hit)));
+}
+
 /**
  * Euclidean rhythm pattern
  * 
@@ -114,13 +119,10 @@ export function euclid<T>(
   pattern: Pattern<T>
 ): Pattern<T> {
   const rhythm = bjorklund(pulses, steps);
-  
-  // Create a pattern for each step
-  const patterns: Pattern<T>[] = rhythm.map((hit) => 
-    hit ? pattern : (() => [])
-  );
-  
-  return fastcat(...patterns);
+  const boolPattern = rhythmToBoolPattern(rhythm);
+  const stepPattern = segment(steps, pattern);
+
+  return mask(boolPattern, stepPattern);
 }
 
 /**
@@ -138,14 +140,11 @@ export function euclidInv<T>(
   steps: number,
   pattern: Pattern<T>
 ): Pattern<T> {
-  const rhythm = bjorklund(pulses, steps);
-  
-  // Invert: rests become hits, hits become rests
-  const patterns: Pattern<T>[] = rhythm.map((hit) => 
-    !hit ? pattern : (() => [])
-  );
-  
-  return fastcat(...patterns);
+  const rhythm = bjorklund(pulses, steps).map((hit) => !hit);
+  const boolPattern = rhythmToBoolPattern(rhythm);
+  const stepPattern = segment(steps, pattern);
+
+  return mask(boolPattern, stepPattern);
 }
 
 /**
@@ -173,11 +172,10 @@ export function euclidOff<T>(
     ...rhythm.slice(0, offset % steps),
   ];
   
-  const patterns: Pattern<T>[] = rotated.map((hit) => 
-    hit ? pattern : (() => [])
-  );
-  
-  return fastcat(...patterns);
+  const boolPattern = rhythmToBoolPattern(rotated);
+  const stepPattern = segment(steps, pattern);
+
+  return mask(boolPattern, stepPattern);
 }
 
 /**
@@ -196,12 +194,12 @@ export function euclidFull<T>(
   offPattern: Pattern<T>
 ): Pattern<T> {
   const rhythm = bjorklund(pulses, steps);
-  
-  const patterns: Pattern<T>[] = rhythm.map((hit) => 
-    hit ? onPattern : offPattern
-  );
-  
-  return fastcat(...patterns);
+  const hitPattern = rhythmToBoolPattern(rhythm);
+  const restPattern = rhythmToBoolPattern(rhythm.map((hit) => !hit));
+  const onSteps = segment(steps, onPattern);
+  const offSteps = segment(steps, offPattern);
+
+  return stack(mask(hitPattern, onSteps), mask(restPattern, offSteps));
 }
 
 /**

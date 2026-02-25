@@ -16,24 +16,15 @@
  * (at your option) any later version.
  */
 
-import { Pattern, Span, Time } from '../types';
+import { Pattern, Span } from '../types';
 import { degradeBy, unDegradeBy } from './filters';
+import { timeToRand } from './signals';
 import { stack } from './combinators';
-
-/**
- * Simple hash function for deterministic randomness
- */
-function timeToRand(t: Time): number {
-  if (t === 0) return 0.5;
-  const seed = Math.floor(t * 1000000);
-  const x = Math.sin(seed) * 10000;
-  return x - Math.floor(x);
-}
 
 /**
  * Apply a transformation with a given probability
  * 
- * Inspired by TidalCycles: sometimesBy x f pat = overlay (degradeBy x pat) (f $ unDegradeBy x pat)
+ * Inspired by TidalCycles: sometimesBy x f pat = overlay (degradeBy x pat) (f $ unDegradeBy (1 - x) pat)
  * 
  * @param probability - Probability of applying transformation (0-1)
  * @param transform - Transformation function to apply
@@ -49,7 +40,7 @@ export function sometimesBy<T>(
   const degraded = degradeBy(probability, pattern);
   
   // Transformed pattern, keeping only events that would be removed
-  const transformed = transform(unDegradeBy(probability, pattern));
+  const transformed = transform(unDegradeBy(1 - probability, pattern));
   
   // Overlay both
   return stack(degraded, transformed);
@@ -177,7 +168,7 @@ export function someCycles<T>(
  * Inspired by TidalCycles:
  * ```haskell
  * sometimesBy' :: Pattern Double -> (Pattern a -> Pattern a) -> Pattern a -> Pattern a
- * sometimesBy' x f pat = overlay (degradeBy x pat) (unDegradeBy x $ f pat)
+ * sometimesBy' x f pat = overlay (degradeBy x pat) (unDegradeBy (1 - x) $ f pat)
  * ```
  * 
  * The difference from sometimesBy: transformation is applied to entire pattern BEFORE filtering.
@@ -194,7 +185,7 @@ export function sometimesByPrime<T>(
   const degraded = degradeBy(probability, pattern);
   
   // Transform FIRST, then filter
-  const transformed = unDegradeBy(probability, transform(pattern));
+  const transformed = unDegradeBy(1 - probability, transform(pattern));
   
   // Overlay both
   return stack(degraded, transformed);
@@ -274,4 +265,3 @@ export function somecycles<T>(
 ): Pattern<T> {
   return someCycles(transform, pattern);
 }
-

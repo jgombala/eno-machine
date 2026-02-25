@@ -132,6 +132,26 @@ describe('DriftEngine', () => {
         })
       );
     });
+
+    it('should emit chord arrays even when instrument specifies sample index', () => {
+      const config: Configuration = {
+        meta: { version: '1.0', title: 'Chord Sample Index' },
+        root: {
+          type: 'layer',
+          source: { type: 'sequence', pattern: "c'maj7" },
+          instrument: 'gm_piano:1',
+          params: {},
+        },
+      };
+
+      engine.loadConfig(config);
+      engine.tick(0, 1);
+
+      const calls = (mockOSC.play as any).mock.calls;
+      expect(calls.length).toBeGreaterThan(1);
+      const ns = calls.map((call: any[]) => call[0].n).filter((n: unknown) => typeof n === 'number');
+      expect(ns).not.toEqual([1]);
+    });
   });
 
   describe('tick', () => {

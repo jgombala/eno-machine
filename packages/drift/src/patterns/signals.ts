@@ -19,111 +19,63 @@
 
 import { Pattern, Event, Span, Time } from '../types';
 
+const RAND_MOD = 536870912; // 2^29
+
 /**
- * Xorwise - xorshift random number generator
- * 
- * Inspired by TidalCycles:
- * ```haskell
- * xorwise :: Int -> Int
- * xorwise x =
- *   let a = xor (shiftL x 13) x
- *       b = xor (shiftR a 17) a
- *    in xor (shiftL b 5) b
- * ```
- * 
- * See George Marsaglia (2003). "Xorshift RNGs", Journal of Statistical Software
- * Reference: reference-tidal/tidal-core/src/Sound/Tidal/UI.hs (line 85)
+ * Xorwise - xorshift random number generator.
+ *
+ * Matches Strudel's legacy RNG (useRNG('legacy')).
  */
 export function xorwise(x: number): number {
-  // Use >>> 0 to convert to unsigned 32-bit integer
-  let val = x >>> 0;
-  val ^= val << 13;
-  val ^= val >>> 17;
-  val ^= val << 5;
-  return val >>> 0; // Ensure unsigned result
+  const a = (x << 13) ^ x;
+  const b = (a >> 17) ^ a;
+  return (b << 5) ^ b;
 }
 
 /**
  * TimeToIntSeed - convert time to integer seed
  * 
- * Inspired by TidalCycles:
- * ```haskell
- * timeToIntSeed :: (RealFrac a) => a -> Int
- * timeToIntSeed = xorwise . truncate . (* 536870912) . snd . (properFraction :: ((RealFrac a) => a -> (Int, a))) . (/ 300)
- * ```
- * 
- * Stretch 300 cycles over the range of [0, 2^29 == 536870912) then apply xorshift
- * Reference: reference-tidal/tidal-core/src/Sound/Tidal/UI.hs (line 92)
+ * Matches Strudel's legacy RNG.
  */
 export function timeToIntSeed(t: number): number {
   const scaled = t / 300;
-  const fractional = scaled - Math.floor(scaled);
-  const stretched = Math.trunc(fractional * 536870912);
+  const fractional = scaled - Math.trunc(scaled);
+  const stretched = Math.trunc(fractional * RAND_MOD);
   return xorwise(stretched);
 }
 
 /**
  * IntSeedToRand - convert integer seed to random float [0, 1)
  * 
- * Inspired by TidalCycles:
- * ```haskell
- * intSeedToRand :: (Fractional a) => Int -> a
- * intSeedToRand = (/ 536870912) . realToFrac . (`mod` 536870912)
- * ```
- * 
- * Reference: reference-tidal/tidal-core/src/Sound/Tidal/UI.hs (line 95)
+ * Matches Strudel's legacy RNG.
  */
 export function intSeedToRand(seed: number): number {
-  // Ensure positive modulo result
-  const mod = ((seed >>> 0) % 536870912);
-  return mod / 536870912;
+  return (seed % RAND_MOD) / RAND_MOD;
 }
 
 /**
  * TimeToRand - convert time to random float [0, 1)
  * 
- * Inspired by TidalCycles:
- * ```haskell
- * timeToRand :: (RealFrac a, Fractional b) => a -> b
- * timeToRand 0 = 0.5
- * timeToRand t = intSeedToRand $ timeToIntSeed t
- * ```
- * 
- * Reference: reference-tidal/tidal-core/src/Sound/Tidal/UI.hs (line 98)
+ * Matches Strudel's legacy RNG.
  */
 export function timeToRand(t: Time): number {
-  if (t === 0) return 0.5;
-  return intSeedToRand(timeToIntSeed(t));
+  return Math.abs(intSeedToRand(timeToIntSeed(t)));
 }
 
 /**
  * TimeToRands - generate list of random numbers from time
  * 
- * Inspired by TidalCycles:
- * ```haskell
- * timeToRands :: (RealFrac a, Fractional b) => a -> Int -> [b]
- * timeToRands 0 n = timeToRands' (timeToIntSeed (9999999 :: Double)) n
- * timeToRands t n = timeToRands' (timeToIntSeed t) n
- * 
- * timeToRands' :: (Fractional a) => Int -> Int -> [a]
- * timeToRands' seed n
- *   | n <= 0 = []
- *   | otherwise = intSeedToRand seed : timeToRands' (xorwise seed) (n - 1)
- * ```
- * 
- * Reference: reference-tidal/tidal-core/src/Sound/Tidal/UI.hs (line 103)
+ * Matches Strudel's legacy RNG.
  */
 export function timeToRands(t: Time, n: number): number[] {
-  const seed = t === 0 ? timeToIntSeed(9999999) : timeToIntSeed(t);
-  return timeToRandsPrime(seed, n);
-}
-
-/**
- * Helper for timeToRands - generates n random numbers from seed
- */
-function timeToRandsPrime(seed: number, n: number): number[] {
   if (n <= 0) return [];
-  return [intSeedToRand(seed), ...timeToRandsPrime(xorwise(seed), n - 1)];
+  let seed = timeToIntSeed(t);
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    out.push(intSeedToRand(seed));
+    seed = xorwise(seed);
+  }
+  return out;
 }
 
 /**

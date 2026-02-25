@@ -42,6 +42,21 @@ s.waitForBoot({
 
   ~dirt.start(oscPort, 0!12);
   ~dirt.receiveAction = { |msg| msg.postln };
+  ~strudelLimiter = {
+    var input = In.ar(0, 2);
+    var limited = Compander.ar(
+      input,
+      input,
+      thresh: (-24).dbamp,
+      slopeBelow: 1.0,
+      slopeAbove: (1/12),
+      clampTime: 0.003,
+      relaxTime: 0.25
+    );
+    ReplaceOut.ar(0, limited * 1.5);
+  }.play(target: s, addAction: \addAfter);
+
+  "Strudel-style master limiter active".postln;
   OSCdef(\dirtLoad, { |msg|
     var paths = msg.copyRange(1, msg.size - 1);
     paths.do { |path|
@@ -70,6 +85,11 @@ s.waitForBoot({
     var replyAddr = NetAddr(addr.ip, replyPort);
     replyAddr.sendMsg("/dirt/samples", *info);
   }, '/dirt/samples', recvPort: controlPort);
+
+  OSCdef(\dirtHush, { |msg|
+    s.freeAll;
+    "SuperDirt hush: freed all synths".postln;
+  }, '/dirt/hush', recvPort: controlPort);
   ("SuperDirt headless ready on port " ++ oscPort).postln;
 });
 )

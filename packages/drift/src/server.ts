@@ -33,6 +33,7 @@ export class DriftServer {
   private clock: Clock;
   private sampleCacheDir: string;
   private currentConfig: Configuration | null = null;
+  private sampleNoteMap: Record<string, number[]> = {};
 
   constructor(
     private engine: DriftEngine,
@@ -62,11 +63,17 @@ export class DriftServer {
         if (config.meta.cps) {
           this.clock.setCps(config.meta.cps);
         }
+        if (config.meta.resetCycle) {
+          this.clock.reset();
+        }
 
         await this.ensureGmPack(config);
 
         // Load configuration (hot-swap)
         this.engine.loadConfig(config);
+        if (config.meta.resetCycle) {
+          this.engine.resetCycleStart();
+        }
         this.currentConfig = config;
 
         this.logger.info(
@@ -102,8 +109,12 @@ export class DriftServer {
 
       try {
         this.clock.setCps(cps);
+        if (config.meta.resetCycle) {
+          this.clock.reset();
+        }
         this.engine.loadConfig(config);
         this.currentConfig = config;
+        this.oscClient.sendControl('/dirt/hush', []);
         this.logger.info('Hush applied');
         res.json({ status: 'success', message: 'All patterns stopped' });
       } catch (error) {
@@ -259,14 +270,14 @@ export class DriftServer {
       const subdir = typeof body.subdir === 'string' ? body.subdir.trim() : '';
       const rawPaths = Array.isArray(body.paths) ? body.paths : body.path ? [body.path] : [];
       const paths = rawPaths.filter((path: unknown) => typeof path === 'string' && path.length > 0) as string[];
-      const bankPrefix = typeof body.bankPrefix === 'string' && body.bankPrefix.length > 0 ? body.bankPrefix : null;
+      const bankPrefix = typeof body.bankPrefix === 'string' ? body.bankPrefix : null;
 
       if (repo) {
-        if (!bankPrefix) {
+        if (bankPrefix === null) {
           res.status(400).json({
             status: 'error',
             message: 'bankPrefix is required when loading a repo',
-            hint: 'Provide { "repo": "...", "bankPrefix": "crate_" }',
+            hint: 'Provide { "repo": "...", "bankPrefix": "crate_" } (empty string is allowed)',
           });
           return;
         }
@@ -275,11 +286,11 @@ export class DriftServer {
       }
 
       if (paths.length > 0) {
-        if (!bankPrefix) {
+        if (bankPrefix === null) {
           res.status(400).json({
             status: 'error',
             message: 'bankPrefix is required when loading sample paths',
-            hint: 'Provide { "paths": ["..."], "bankPrefix": "crate_" }',
+            hint: 'Provide { "paths": ["..."], "bankPrefix": "crate_" } (empty string is allowed)',
           });
           return;
         }
@@ -391,6 +402,8 @@ export class DriftServer {
       }
     }
 
+    this.updateSampleNoteMap(paths, bankPrefix);
+
     this.logger.info({ paths, bankPrefix }, 'Sample load requested');
     return { paths, bankPrefix };
   }
@@ -461,8 +474,51 @@ export class DriftServer {
       }
     }
 
+    this.updateSampleNoteMap([resolvedPath], bankPrefix);
+
     this.logger.info({ repo: resolvedRepo, path: resolvedPath, bankPrefix, didUpdate }, 'Repo samples load requested');
     return { repo: resolvedRepo, path: resolvedPath, bankPrefix, didUpdate };
+  }
+
+  private updateSampleNoteMap(paths: string[], bankPrefix: string | undefined): void {
+    const newMap: Record<string, number[]> = {};
+
+    paths.forEach((rootPath) => {
+      if (!fs.existsSync(rootPath)) {
+        return;
+      }
+      const entries = fs.readdirSync(rootPath, { withFileTypes: true });
+      entries.forEach((entry) => {
+        if (!entry.isDirectory()) {
+          return;
+        }
+        const bankName = bankPrefix ? `${bankPrefix}${entry.name}` : entry.name;
+        const bankDir = path.join(rootPath, entry.name);
+        let notes: number[] = [];
+        try {
+          const files = fs.readdirSync(bankDir);
+          notes = files
+            .map((file) => {
+              const match = file.match(/^note_(\d+)\./);
+              return match ? Number(match[1]) : null;
+            })
+            .filter((value): value is number => Number.isFinite(value));
+        } catch {
+          notes = [];
+        }
+
+        if (notes.length > 0) {
+          newMap[bankName] = notes.sort((a, b) => a - b);
+        }
+      });
+    });
+
+    if (Object.keys(newMap).length === 0) {
+      return;
+    }
+
+    this.sampleNoteMap = { ...this.sampleNoteMap, ...newMap };
+    this.engine.setSampleNoteMap(this.sampleNoteMap);
   }
 
   private async loadSamplePaths(

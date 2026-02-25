@@ -16,10 +16,9 @@
  * (at your option) any later version.
  */
 
-import { Pattern, Event, Span, Time } from '../types';
-import { pure, silence, cat, slow, rev, run } from './primitives';
-import { innerJoin } from './combinators';
-import { withinArc } from './transformations';
+import { Pattern, Event, Span } from '../types';
+import { pure, silence, repeatCycles, sequence, early, late } from './primitives';
+import { innerJoin, slowcat } from './combinators';
 import { focusArc, wholeOrPart, subMaybeArc, subArc } from './arc-helpers';
 
 /**
@@ -94,22 +93,13 @@ export function fit<T>(
 }
 
 /**
- * Chunk - apply function to each chunk of a pattern
- * 
- * Inspired by TidalCycles:
- * ```haskell
- * chunk :: Pattern Int -> (Pattern b -> Pattern b) -> Pattern b -> Pattern b
- * chunk npat f p = innerJoin $ (\n -> _chunk n f p) <$> npat
- * 
- * _chunk :: (Integral a) => a -> (Pattern b -> Pattern b) -> Pattern b -> Pattern b
- * _chunk n f p
- *   | n >= 0 = cat [withinArc (Arc (i % fromIntegral n) ((i + 1) % fromIntegral n)) f p | i <- [0 .. fromIntegral n - 1]]
- *   | otherwise = do
- *       i <- _slow (toRational (-n)) $ rev $ run (fromIntegral (-n))
- *       withinArc (Arc (i % fromIntegral (-n)) ((i + 1) % fromIntegral (-n))) f p
- * ```
- * 
- * Reference: reference-tidal/tidal-core/src/Sound/Tidal/UI.hs (line 1591)
+ * Chunk - apply function to one rotating slice per cycle.
+ *
+ * Drift matches Strudel's implementation for parity with Strudel REPL behavior.
+ * Strudel uses a boolean mask with repeatCycles + iter + when (not Tidal's withinArc),
+ * which avoids time-shifted overlaps when the transform moves events (e.g. fast).
+ *
+ * Reference: _docs/_research/reference-strudel/strudel/packages/core/pattern.mjs
  */
 export function chunk<T>(
   nPattern: Pattern<number>,
@@ -147,43 +137,63 @@ function chunkImpl<T>(
   }
   
   if (n > 0) {
-    // Positive: apply to each chunk in order
-    const chunks: Pattern<T>[] = [];
-    for (let i = 0; i < n; i++) {
-      const arcBegin = i / n;
-      const arcEnd = (i + 1) / n;
-      chunks.push(withinArc({ begin: arcBegin, end: arcEnd }, transform, pattern));
-    }
-    return cat(...chunks);
+    const binary = [true, ...Array(Math.max(0, n - 1)).fill(false)];
+    const binaryPat = iterPattern(n, sequence(binary), true);
+    const repeated = repeatCycles(n, pattern);
+    return whenPattern(binaryPat, transform, repeated);
   } else {
-    // Negative: apply in reverse order
-    // i <- _slow (toRational (-n)) $ rev $ run (fromIntegral (-n))
     const absN = -n;
-    const indices = slow(absN, rev(run(absN)));
-    
-    return innerJoin((arc: Span): Event<Pattern<T>>[] => {
-      const indexEvents = indices(arc);
-      const result: Event<Pattern<T>>[] = [];
-      
-      for (const indexEvent of indexEvents) {
-        const i = Math.floor(indexEvent.value);
-        const arcBegin = i / absN;
-        const arcEnd = (i + 1) / absN;
-        const chunked = withinArc({ begin: arcBegin, end: arcEnd }, transform, pattern);
-        
-        result.push({
-          ...indexEvent,
-          value: chunked,
-        });
-      }
-      
-      return result;
-    });
+    const binary = [true, ...Array(Math.max(0, absN - 1)).fill(false)];
+    const binaryPat = iterPattern(absN, sequence(binary), false);
+    const repeated = repeatCycles(absN, pattern);
+    return whenPattern(binaryPat, transform, repeated);
   }
 }
 
+function iterPattern<T>(n: number, pat: Pattern<T>, back: boolean): Pattern<T> {
+  const slices: Pattern<T>[] = [];
+  for (let i = 0; i < n; i++) {
+    const offset = i / n;
+    slices.push(back ? late(offset, pat) : early(offset, pat));
+  }
+  return slowcat(...slices);
+}
+
+function whenPattern<T>(
+  boolPattern: Pattern<boolean>,
+  transform: (p: Pattern<T>) => Pattern<T>,
+  pattern: Pattern<T>
+): Pattern<T> {
+  return (arc: Span): Event<T>[] => {
+    const boolEvents = boolPattern(arc);
+    const result: Event<T>[] = [];
+
+    for (const boolEvent of boolEvents) {
+      const innerPattern = boolEvent.value ? transform(pattern) : pattern;
+      const querySpan = wholeOrPart(boolEvent);
+      const innerEvents = innerPattern(querySpan);
+
+      for (const innerEvent of innerEvents) {
+        const part = subArc(boolEvent.part, innerEvent.part);
+        if (!part) continue;
+
+        result.push({
+          value: innerEvent.value,
+          whole: innerEvent.whole,
+          part,
+        });
+      }
+    }
+
+    return result;
+  };
+}
+
 /**
- * ChunkPrime - deprecated, use chunk with negative numbers
+ * ChunkPrime - deprecated, use chunk with negative numbers.
+ *
+ * Drift's negative chunk uses Strudel's reverse ordering (chunkBack) semantics
+ * to match Strudel REPL behavior.
  * 
  * Inspired by TidalCycles:
  * ```haskell

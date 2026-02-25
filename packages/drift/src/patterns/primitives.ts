@@ -36,7 +36,7 @@ export { rand, irand, sine, sine2, cosine, saw, saw2, isaw, tri, tri2, square, s
 export { when, whenT, every, everyPrime, whenmod, foldEvery, ifp, superimpose } from './conditional';
 
 // Re-export transformations
-export { within, withinArc, withinPrime, revArc, chunk, compress, compressTo, zoom, ply, segment, bite, spread, slowspread, fastspread, spreadChoose, spreadr, spreadPrime, index } from './transformations';
+export { within, withinArc, withinPrime, revArc, compress, compressTo, zoom, ply, segment, bite, spread, slowspread, fastspread, spreadChoose, spreadr, spreadPrime, index } from './transformations';
 
 // Re-export spatial
 export { pan, jux, juxBy, juxPrime, type PannedValue } from './spatial';
@@ -72,7 +72,7 @@ export { binary, binaryN, ascii, necklace } from './binary';
 export { arp, arpWith, rolled, rolledBy, rolledWith, off, offadd } from './arpeggio';
 
 // Re-export NEW chunking functions (fit, chunk, squeeze already exist elsewhere)
-export { chunkPrime, squeezeJoin } from './chunking';
+export { chunk, chunkPrime, squeezeJoin } from './chunking';
 
 // Re-export sew
 export { sew } from './sew';

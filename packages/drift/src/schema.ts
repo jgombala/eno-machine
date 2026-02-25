@@ -131,6 +131,20 @@ const GmPackSchema = z
     }
   });
 
+const FxDefaultsSchema = z
+  .object({
+    room: z.record(z.unknown()).optional(),
+    phaser: z.record(z.unknown()).optional(),
+  })
+  .optional();
+
+const GainProfileSchema = z
+  .object({
+    curve: z.enum(['linear', 'sqrt', 'pow2', 'pow4']).optional(),
+    masterGain: z.number().positive().optional(),
+  })
+  .optional();
+
 /**
  * Root configuration schema
  */
@@ -139,9 +153,20 @@ export const ConfigurationSchema = z.object({
     version: z.string().min(1),
     title: z.string().optional(),
     cps: z.number().optional(),
+    defaultInstrument: z.string().optional(),
+    resetCycle: z.boolean().optional(),
+    traceVoicing: z.boolean().optional(),
+    traceEvents: z.boolean().optional(),
+    traceTiming: z.boolean().optional(),
+    traceFile: z.string().min(1).optional(),
+    traceOscFile: z.string().min(1).optional(),
   }),
   gmMap: z.record(z.string().min(1)).optional(),
   gmPack: GmPackSchema.optional(),
+  fxProfile: z.string().min(1).optional(),
+  fxDefaults: FxDefaultsSchema,
+  gainProfile: z.string().min(1).optional(),
+  gainDefaults: GainProfileSchema,
   definitions: z.record(PatternSourceSchema).optional(),
   root: z.union([StackSchema, LayerSchema]),
 });

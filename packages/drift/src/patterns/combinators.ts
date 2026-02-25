@@ -84,10 +84,10 @@ export function fastcat<T>(...patterns: Pattern<T>[]): Pattern<T> {
           
           // Only query if slot overlaps with query arc
           if (slotArc.end > arc.begin && slotArc.begin < arc.end) {
-            // Map the slot to a full cycle for the pattern query
+            // Map the slot to a full cycle using absolute time so nested patterns can advance
             const patternArc: Span = {
-              begin: (slotArc.begin - slotStart) / stepSize,
-              end: (slotArc.end - slotStart) / stepSize,
+              begin: cycle + (slotArc.begin - slotStart) / stepSize,
+              end: cycle + (slotArc.end - slotStart) / stepSize,
             };
             
             const events = patterns[i](patternArc);
@@ -96,12 +96,12 @@ export function fastcat<T>(...patterns: Pattern<T>[]): Pattern<T> {
             const mappedEvents = events.map((e) => ({
               ...e,
               whole: {
-                begin: slotStart + e.whole.begin * stepSize,
-                end: slotStart + e.whole.end * stepSize,
+                begin: slotStart + (e.whole.begin - cycle) * stepSize,
+                end: slotStart + (e.whole.end - cycle) * stepSize,
               },
               part: {
-                begin: slotStart + e.part.begin * stepSize,
-                end: slotStart + e.part.end * stepSize,
+                begin: slotStart + (e.part.begin - cycle) * stepSize,
+                end: slotStart + (e.part.end - cycle) * stepSize,
               },
             })).filter(e => e.part.begin < e.part.end); // Filter out zero-length events
             
@@ -134,12 +134,9 @@ export function slowcat<T>(...patterns: Pattern<T>[]): Pattern<T> {
     const allEvents: Event<T>[] = [];
     const n = patterns.length;
     
-    // Helper to get cycle number
-    const sam = (t: number) => Math.floor(t);
-    
     // Find all cycles that overlap with the query arc
-    const firstCycle = sam(arc.begin);
-    const lastCycle = sam(arc.end);
+    const firstCycle = Math.floor(arc.begin);
+    const lastCycle = Math.floor(arc.end);
     
     for (let cycle = firstCycle; cycle <= lastCycle; cycle++) {
       const cycleArc: Span = { begin: cycle, end: cycle + 1 };
@@ -149,29 +146,25 @@ export function slowcat<T>(...patterns: Pattern<T>[]): Pattern<T> {
         // Determine which pattern to play in this cycle
         const patternIndex = cycle % n;
         const pattern = patterns[patternIndex < 0 ? patternIndex + n : patternIndex];
-        
-        // Query the pattern for this cycle
+        // Match Strudel's slowcat offset so cycles aren't skipped.
+        const offset = cycle - Math.floor(cycle / n);
         const patternArc: Span = {
-          begin: Math.max(0, arc.begin - cycle),
-          end: Math.min(1, arc.end - cycle),
+          begin: Math.max(arc.begin, cycleArc.begin) - offset,
+          end: Math.min(arc.end, cycleArc.end) - offset,
         };
-        
-        const events = pattern(patternArc);
-        
-        // Map events to the actual cycle time
-        const mappedEvents = events.map((e) => ({
-          ...e,
+
+        const events = pattern(patternArc).map((event) => ({
+          ...event,
           whole: {
-            begin: cycle + e.whole.begin,
-            end: cycle + e.whole.end,
+            begin: event.whole.begin + offset,
+            end: event.whole.end + offset,
           },
           part: {
-            begin: cycle + e.part.begin,
-            end: cycle + e.part.end,
+            begin: event.part.begin + offset,
+            end: event.part.end + offset,
           },
         }));
-        
-        allEvents.push(...mappedEvents);
+        allEvents.push(...events);
       }
     }
     
@@ -182,7 +175,7 @@ export function slowcat<T>(...patterns: Pattern<T>[]): Pattern<T> {
 /**
  * Cat - alias for fastcat (common TidalCycles usage)
  */
-export const cat = fastcat;
+export const cat = slowcat;
 
 /**
  * Append - concatenate two patterns sequentially

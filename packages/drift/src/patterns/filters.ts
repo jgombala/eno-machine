@@ -20,7 +20,7 @@
 import { Pattern, Event, Span, Time } from '../types';
 import { slow } from './primitives';
 import { fastRepeatCycles } from './time';
-import { rand } from './signals';
+import { rand, timeToRand } from './signals';
 
 /**
  * Filter events by a test function
@@ -68,26 +68,28 @@ export function mask<T>(
     const patternEvents = pattern(arc);
     const boolEvents = boolPattern(arc);
     
-    // For each pattern event, check if there's a corresponding true boolean event
-    const filtered: Event<T>[] = [];
-    
+    const masked: Event<T>[] = [];
+
     for (const pEvent of patternEvents) {
-      // Check if any boolean event overlaps with this pattern event and is true
-      const shouldKeep = boolEvents.some((bEvent) => {
-        // Check if the events overlap in time
-        const overlaps = 
-          bEvent.whole.begin < pEvent.whole.end &&
-          bEvent.whole.end > pEvent.whole.begin;
-        
-        return overlaps && bEvent.value === true;
-      });
-      
-      if (shouldKeep) {
-        filtered.push(pEvent);
+      for (const bEvent of boolEvents) {
+        if (bEvent.value !== true) continue;
+        const overlapBegin = Math.max(pEvent.whole.begin, bEvent.whole.begin);
+        const overlapEnd = Math.min(pEvent.whole.end, bEvent.whole.end);
+        if (overlapBegin >= overlapEnd) continue;
+
+        const partBegin = Math.max(pEvent.part.begin, bEvent.part.begin, arc.begin);
+        const partEnd = Math.min(pEvent.part.end, bEvent.part.end, arc.end);
+        if (partBegin >= partEnd) continue;
+
+        masked.push({
+          ...pEvent,
+          whole: { begin: overlapBegin, end: overlapEnd },
+          part: { begin: partBegin, end: partEnd },
+        });
       }
     }
-    
-    return filtered;
+
+    return masked;
   };
 }
 
@@ -151,7 +153,7 @@ export function degradeBy<T>(
 ): Pattern<T> {
   return (arc: Span): Event<T>[] => {
     const events = pattern(arc);
-    return events.filter(() => Math.random() > probability);
+    return events.filter((event) => deterministicRand(event.whole.begin) > probability);
   };
 }
 
@@ -169,7 +171,16 @@ export function unDegradeBy<T>(
   probability: number,
   pattern: Pattern<T>
 ): Pattern<T> {
-  return degradeBy(1 - probability, pattern);
+  return (arc: Span): Event<T>[] => {
+    const events = pattern(arc);
+    // Strudel's undegradeBy uses (1 - rand) > probability, i.e. rand < (1 - probability).
+    return events.filter((event) => deterministicRand(event.whole.begin) < 1 - probability);
+  };
+}
+
+function deterministicRand(time: Time): number {
+  // Align with Strudel's rand signal (sampled at event start).
+  return timeToRand(time);
 }
 
 /**

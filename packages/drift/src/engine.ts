@@ -16,6 +16,11 @@ import { OSCClient } from './osc-client';
 import type { Configuration, Layer, Stack } from './schema';
 import { resolveChordToken } from './music/harmony';
 import { parseNoteToken } from './music/notes';
+import { getVoicingTemplates, renderVoicing } from './music/voicings';
+import fs from 'fs';
+import util from 'node:util';
+import fxProfiles from './config/fx-profiles.json';
+import gainProfiles from './config/gain-profiles.json';
 
 interface ActivePattern {
   id: number;
@@ -36,11 +41,25 @@ export class DriftEngine {
   private definitions: Map<string, any> = new Map();
   private synthDefs: Set<string> = new Set();
   private gmMap: Record<string, string> | null = null;
+  private defaultInstrument: string | null = null;
+  private fxDefaults: { room?: Record<string, unknown>; phaser?: Record<string, unknown> } | null = null;
+  private fxProfile: string | null = null;
+  private fxProfileMap: Record<string, { room?: Record<string, unknown>; phaser?: Record<string, unknown> }> =
+    fxProfiles;
+  private gainProfile: string | null = null;
+  private gainProfileMap: Record<string, { curve?: string; masterGain?: number }> = gainProfiles;
+  private gainDefaults: { curve?: string; masterGain?: number } | null = null;
+  private traceVoicing = false;
+  private traceEvents = false;
+  private traceTiming = false;
+  private traceFile: string | null = null;
+  private traceOscFile: string | null = null;
   private cps = 1;
   private nextPatternId = 1;
   private emittedEvents: Map<string, Time> = new Map();
   private lastTickCycle: Time | null = null;
   private scheduleAt: ((cycle: Time) => number) | null = null;
+  private sampleNoteMap: Map<string, number[]> = new Map();
 
   constructor(
     private oscClient: OSCClient,
@@ -62,6 +81,16 @@ export class DriftEngine {
     this.lastTickCycle = null;
     this.cps = config.meta.cps ?? this.cps;
     this.gmMap = config.gmMap ?? null;
+    this.defaultInstrument = config.meta.defaultInstrument ?? 'default';
+    this.fxProfile = config.fxProfile ?? null;
+    this.gainProfile = config.gainProfile ?? null;
+    this.gainDefaults = config.gainDefaults ?? null;
+    this.fxDefaults = config.fxDefaults ?? null;
+    this.traceVoicing = config.meta.traceVoicing ?? false;
+    this.traceEvents = config.meta.traceEvents ?? false;
+    this.traceTiming = config.meta.traceTiming ?? false;
+    this.traceFile = config.meta.traceFile ?? null;
+    this.traceOscFile = config.meta.traceOscFile ?? null;
 
     // Store definitions
     if (config.definitions) {
@@ -86,6 +115,19 @@ export class DriftEngine {
 
   setScheduler(scheduler: ((cycle: Time) => number) | null): void {
     this.scheduleAt = scheduler;
+  }
+
+  setSampleNoteMap(map: Record<string, number[]>): void {
+    const entries: [string, number[]][] = Object.entries(map).map(([name, notes]) => [
+      name,
+      [...notes].sort((a, b) => a - b),
+    ]);
+    this.sampleNoteMap = new Map<string, number[]>(entries);
+  }
+
+  resetCycleStart(): void {
+    this.lastTickCycle = 0;
+    this.emittedEvents.clear();
   }
 
   setSynthDefs(synths: string[]): void {
@@ -183,14 +225,14 @@ export class DriftEngine {
       
       case 'add':
         return P.add(
-          this.coerceNumericPattern(this.compileSource(source.left)),
-          this.coerceNumericPattern(this.compileSource(source.right))
+          this.coerceNumericPattern(this.coerceChordTokens(this.compileSource(source.left))),
+          this.coerceNumericPattern(this.coerceChordTokens(this.compileSource(source.right)))
         );
       
       case 'subtract':
         return P.subtract(
-          this.coerceNumericPattern(this.compileSource(source.left)),
-          this.coerceNumericPattern(this.compileSource(source.right))
+          this.coerceNumericPattern(this.coerceChordTokens(this.compileSource(source.left))),
+          this.coerceNumericPattern(this.coerceChordTokens(this.compileSource(source.right)))
         );
       
       case 'multiply':
@@ -399,7 +441,7 @@ export class DriftEngine {
       case 'chunk': {
         const count = Number(args[0]);
         const fn = this.buildPatternFunction(args[1]) ?? ((p) => p);
-        return (pattern) => P.chunk(count, fn, pattern);
+        return (pattern) => P.chunk(P.sequence([count]), fn, pattern);
       }
       case 'segment': {
         const count = Number(args[0]);
@@ -428,12 +470,31 @@ export class DriftEngine {
       case 'anchor': {
         return (pattern) => this.applyAnchorTransform(pattern, args[0]);
       }
+      case 'dict':
+      case 'dictionary': {
+        return (pattern) => this.applyDictTransform(pattern, args[0]);
+      }
+      case 'offset': {
+        return (pattern) => this.applyOffsetTransform(pattern, args[0]);
+      }
       case 'voicing': {
         return (pattern) => this.applyVoicingTransform(pattern);
+      }
+      case 'n': {
+        const nPattern = this.coerceNumericPattern(this.compileArgPattern(args[0]));
+        return (pattern) => this.applyChordNTransform(pattern, nPattern);
       }
       case 'clip': {
         const threshold = this.compileArgPattern(args[0]);
         return (pattern) => this.applyClipTransform(pattern, threshold);
+      }
+      case 'room':
+      case 'shape':
+      case 'delay':
+      case 'delaytime':
+      case 'delayfeedback': {
+        const controlPattern = this.compileArgPattern(args[0]);
+        return (pattern) => this.applyControlTransform(pattern, func, controlPattern);
       }
       default:
         return null;
@@ -475,7 +536,7 @@ export class DriftEngine {
   }
 
   private coerceNumberPattern(pattern: Pattern<unknown>): Pattern<number> {
-    return this.mapPatternValues(pattern, (value) => {
+    return this.mapPatternValues<unknown, number>(pattern, (value) => {
       if (Array.isArray(value)) {
         return Number(value[0] ?? 0);
       }
@@ -487,7 +548,7 @@ export class DriftEngine {
   }
 
   private coerceNumericPattern(pattern: Pattern<unknown>): Pattern<number | number[]> {
-    return this.mapPatternValues(pattern, (value) => {
+    return this.mapPatternValues<unknown, number | number[]>(pattern, (value) => {
       if (Array.isArray(value)) {
         return value.map((item) => Number(item));
       }
@@ -499,10 +560,20 @@ export class DriftEngine {
   }
 
   private coerceBoolPattern(pattern: Pattern<unknown>): Pattern<boolean> {
-    return this.mapPatternValues(pattern, (value) => this.valueToBool(value));
+    return this.mapPatternValues<unknown, boolean>(pattern, (value) => this.valueToBool(value));
   }
 
-  private mapPatternValues<T>(pattern: Pattern<T>, mapper: (value: T) => unknown): Pattern<unknown> {
+  private coerceNSpec(value: unknown): number | number[] | undefined {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+    if (Array.isArray(value)) {
+      return value.map((entry) => Number(entry));
+    }
+    return undefined;
+  }
+
+  private mapPatternValues<T, R>(pattern: Pattern<T>, mapper: (value: T) => R): Pattern<R> {
     return (arc) =>
       pattern(arc).map((event) => ({
         ...event,
@@ -569,20 +640,49 @@ export class DriftEngine {
 
   private applySetTransform(pattern: Pattern<unknown>, other: Pattern<unknown>): Pattern<unknown> {
     return this.combinePatterns(pattern, other, (value, otherValue) => {
-      const offset = typeof value === 'number' ? value : 0;
-      if (Array.isArray(otherValue)) {
-        if (typeof value === 'number') {
-          const length = otherValue.length;
-          if (length === 0) {
-            return otherValue;
-          }
-          const index = Math.floor(offset);
-          const wrapped = ((index % length) + length) % length;
-          const root = Number(otherValue[0]);
-          const note = Number(otherValue[wrapped]);
-          return { note, root };
+      let chordSymbol: string | undefined;
+      let chordNotes: number[] | null = null;
+      let chordMeta: Record<string, unknown> | null = null;
+
+      if (typeof otherValue === 'string') {
+        const chord = resolveChordToken(otherValue);
+        if (chord) {
+          chordSymbol = otherValue;
+          chordNotes = chord.map((n) => Number(n));
         }
-        return otherValue.map((n) => Number(n));
+      }
+
+      if (typeof otherValue === 'object' && otherValue !== null && 'chord' in otherValue) {
+        chordMeta = otherValue as Record<string, unknown>;
+        const chordValue = (otherValue as { chord?: unknown }).chord;
+        if (typeof chordValue === 'string') {
+          const chord = resolveChordToken(chordValue);
+          if (chord) {
+            chordSymbol = chordValue;
+            chordNotes = chord.map((n) => Number(n));
+          }
+        } else if (Array.isArray(chordValue)) {
+          chordNotes = chordValue.map((n) => Number(n));
+        }
+      }
+
+      if (Array.isArray(otherValue)) {
+        chordNotes = otherValue.map((n) => Number(n));
+      }
+
+      const offset = typeof value === 'number' ? value : 0;
+      if (chordNotes) {
+        const payload: Record<string, unknown> = {
+          ...(chordMeta ?? {}),
+          chord: chordNotes,
+        };
+        if (chordSymbol) {
+          payload.chordSymbol = chordSymbol;
+        }
+        if (typeof value === 'number') {
+          payload.n = offset;
+        }
+        return payload;
       }
       if (typeof otherValue === 'number') {
         return otherValue + offset;
@@ -598,31 +698,39 @@ export class DriftEngine {
     const rootName = modeSpec.replace('root:', '').trim();
     const rootMidi = parseNoteToken(rootName);
     if (rootMidi === null) {
-      return pattern;
+      throw new Error(`Invalid mode root anchor "${modeSpec}"`);
     }
     return this.mapPatternValues(pattern, (value) => {
-      if (
-        typeof value === 'object' &&
-        value !== null &&
-        'note' in value &&
-        'root' in value &&
-        typeof (value as { note: unknown }).note === 'number' &&
-        typeof (value as { root: unknown }).root === 'number'
-      ) {
-        const payload = value as { note: number; root: number };
-        return rootMidi + (payload.note - payload.root);
+      if (typeof value === 'object' && value !== null) {
+        const obj = value as Record<string, unknown>;
+        if (Array.isArray(obj.chord)) {
+          return { ...obj, chord: obj.chord.map((n) => Number(n)), mode: 'root', anchor: rootMidi };
+        }
+        if (typeof obj.chord === 'string') {
+          const chord = resolveChordToken(obj.chord);
+          if (!chord) {
+            throw new Error(`Unknown chord "${obj.chord}" for mode "${modeSpec}"`);
+          }
+          return {
+            ...obj,
+            chord: chord.map((n) => Number(n)),
+            chordSymbol: obj.chord,
+            mode: 'root',
+            anchor: rootMidi,
+          };
+        }
       }
       if (Array.isArray(value)) {
-        if (value.length === 0) {
-          return value;
+        return { chord: value.map((n) => Number(n)), mode: 'root', anchor: rootMidi };
+      }
+      if (typeof value === 'string') {
+        const chord = resolveChordToken(value);
+        if (!chord) {
+          throw new Error(`Unknown chord "${value}" for mode "${modeSpec}"`);
         }
-        const root = Number(value[0]);
-        return value.map((n) => rootMidi + (Number(n) - root));
+        return { chord: chord.map((n) => Number(n)), chordSymbol: value, mode: 'root', anchor: rootMidi };
       }
-      if (typeof value === 'number') {
-        return rootMidi + value;
-      }
-      return value;
+      throw new Error(`mode("${modeSpec}") requires a chord context`);
     });
   }
 
@@ -635,18 +743,113 @@ export class DriftEngine {
       return pattern;
     }
     return this.mapPatternValues(pattern, (value) => {
-      if (Array.isArray(value) && value.length > 0) {
-        const numeric = value.map((v) => Number(v));
-        const max = Math.max(...numeric);
-        const shift = Math.floor((anchorMidi - max) / 12) * 12;
-        return numeric.map((v) => v + shift);
+      if (Array.isArray(value)) {
+        return { chord: value.map((v) => Number(v)), anchor: anchorSpec };
+      }
+      if (typeof value === 'object' && value !== null) {
+        return { ...(value as Record<string, unknown>), anchor: anchorSpec };
+      }
+      return value;
+    });
+  }
+
+  private applyDictTransform(pattern: Pattern<unknown>, dictSpec: unknown): Pattern<unknown> {
+    if (typeof dictSpec !== 'string') {
+      return pattern;
+    }
+    return this.mapPatternValues(pattern, (value) => {
+      if (Array.isArray(value)) {
+        return { chord: value.map((v) => Number(v)), dict: dictSpec };
+      }
+      if (typeof value === 'string') {
+        return { chord: value, chordSymbol: value, dict: dictSpec };
+      }
+      if (typeof value === 'object' && value !== null) {
+        return { ...(value as Record<string, unknown>), dict: dictSpec };
+      }
+      return value;
+    });
+  }
+
+  private applyOffsetTransform(pattern: Pattern<unknown>, offsetSpec: unknown): Pattern<unknown> {
+    if (typeof offsetSpec === 'number' && Number.isFinite(offsetSpec)) {
+      return this.mapPatternValues(pattern, (value) => {
+        const offsetValue = Number(offsetSpec);
+        if (typeof value === 'number') {
+          return value + offsetValue;
+        }
+        if (Array.isArray(value)) {
+          return value.map((n) => Number(n) + offsetValue);
+        }
+        if (typeof value === 'string') {
+          const chord = resolveChordToken(value);
+          if (chord) {
+            return { chord: chord.map((n) => n + offsetValue), chordSymbol: value };
+          }
+          const numeric = Number(value);
+          return Number.isFinite(numeric) ? numeric + offsetValue : value;
+        }
+        if (typeof value === 'object' && value !== null) {
+          const obj = value as Record<string, unknown>;
+          if (Array.isArray(obj.chord)) {
+            return {
+              ...obj,
+              chord: obj.chord.map((n) => Number(n) + offsetValue),
+            };
+          }
+          if (typeof obj.chord === 'string') {
+            const chord = resolveChordToken(obj.chord);
+            if (chord) {
+              return {
+                ...obj,
+                chord: chord.map((n) => n + offsetValue),
+                chordSymbol: obj.chord,
+              };
+            }
+          }
+        }
+        return value;
+      });
+    }
+
+    const offsetPattern = this.coerceNumberPattern(this.compileArgPattern(offsetSpec));
+    return this.combinePatterns(pattern, offsetPattern, (value, offset) => {
+      const offsetValue = Number(offset);
+      if (!Number.isFinite(offsetValue)) {
+        return value;
       }
       if (typeof value === 'number') {
-        if (value <= anchorMidi) {
-          return value;
+        return value + offsetValue;
+      }
+      if (Array.isArray(value)) {
+        return value.map((n) => Number(n) + offsetValue);
+      }
+      if (typeof value === 'string') {
+        const chord = resolveChordToken(value);
+        if (chord) {
+          return { chord: chord.map((n) => n + offsetValue), chordSymbol: value };
         }
-        const shift = Math.floor((anchorMidi - value) / 12) * 12;
-        return value + shift;
+        const numeric = Number(value);
+        return Number.isFinite(numeric) ? numeric + offsetValue : value;
+      }
+      if (typeof value === 'object' && value !== null) {
+        const obj = value as Record<string, unknown>;
+        if (Array.isArray(obj.chord)) {
+          return {
+            ...obj,
+            chord: obj.chord.map((n) => Number(n) + offsetValue),
+          };
+        }
+        if (typeof obj.chord === 'string') {
+          const chord = resolveChordToken(obj.chord);
+          if (chord) {
+            return {
+              ...obj,
+              chord: chord.map((n) => n + offsetValue),
+              chordSymbol: obj.chord,
+            };
+          }
+        }
       }
       return value;
     });
@@ -654,8 +857,85 @@ export class DriftEngine {
 
   private applyVoicingTransform(pattern: Pattern<unknown>): Pattern<unknown> {
     let lastVoicing: number[] | null = null;
-    const anchor = 72;
-    const score = (candidate: number[], target: number[]): number => {
+    const defaultAnchor = 72;
+
+    const toChordNotes = (value: unknown): { chord: number[] | null; meta: Record<string, unknown> } => {
+      if (Array.isArray(value)) {
+        return { chord: value.map((v) => Number(v)), meta: {} };
+      }
+      if (typeof value === 'string') {
+        const chord = resolveChordToken(value);
+        return { chord, meta: { chord: value } };
+      }
+      if (typeof value === 'object' && value !== null) {
+        const obj = value as Record<string, unknown>;
+        if (Array.isArray(obj.chord)) {
+          return { chord: obj.chord.map((v) => Number(v)), meta: obj };
+        }
+        if (typeof obj.chord === 'string') {
+          const chord = resolveChordToken(obj.chord);
+          return { chord, meta: obj };
+        }
+      }
+      return { chord: null, meta: {} };
+    };
+
+    const scaleStep = (notes: number[], step: number, octaves = 1): number => {
+      const len = notes.length;
+      if (len === 0) return 0;
+      const octaveOffset = Math.floor(step / len) * 12 * octaves;
+      const index = ((step % len) + len) % len;
+      return notes[index] + octaveOffset;
+    };
+
+    const buildCandidates = (notes: number[]): number[][] => {
+      const sorted = [...notes].sort((a, b) => a - b);
+      const candidates: number[][] = [];
+      for (let inv = 0; inv < sorted.length; inv += 1) {
+        const inverted = [...sorted];
+        for (let i = 0; i < inv; i += 1) {
+          inverted[i] += 12;
+        }
+        inverted.sort((a, b) => a - b);
+        for (let shift = -2; shift <= 2; shift += 1) {
+          candidates.push(inverted.map((n) => n + shift * 12));
+        }
+      }
+      return candidates;
+    };
+
+    const buildDictCandidates = (
+      dictName: string,
+      chordSymbol: string | undefined,
+      chordNotes: number[]
+    ): number[][] | null => {
+      const dict = getVoicingTemplates(dictName, chordSymbol, chordNotes);
+      if (!dict) return null;
+      const candidates: number[][] = [];
+      const rootOverride =
+        chordNotes.length > 0 ? Math.min(...chordNotes.map((n) => Number(n))) : null;
+      const baseRoot = rootOverride !== null && Number.isFinite(rootOverride) ? rootOverride : dict.rootMidi;
+      dict.templates.forEach((template) => {
+        const base = template.map((interval) => baseRoot + interval);
+        for (let shift = -2; shift <= 2; shift += 1) {
+          candidates.push(base.map((n) => n + shift * 12));
+        }
+      });
+      return candidates.length > 0 ? candidates : null;
+    };
+
+    const chordAnchor = (anchorSpec?: unknown): number => {
+      if (typeof anchorSpec === 'number' && Number.isFinite(anchorSpec)) {
+        return anchorSpec;
+      }
+      if (typeof anchorSpec === 'string') {
+        const parsed = parseNoteToken(anchorSpec);
+        if (parsed !== null) return parsed;
+      }
+      return defaultAnchor;
+    };
+
+    const candidateScore = (candidate: number[], target: number[]): number => {
       const a = [...candidate].sort((x, y) => x - y);
       const b = [...target].sort((x, y) => x - y);
       const len = Math.min(a.length, b.length);
@@ -666,71 +946,231 @@ export class DriftEngine {
       total += Math.abs(a.length - b.length) * 12;
       return total;
     };
-    const candidatesFor = (notes: number[]): number[][] => {
-      const sorted = [...notes].sort((a, b) => a - b);
-      const results: number[][] = [];
-      for (let inv = 0; inv < sorted.length; inv += 1) {
-        const inverted = [...sorted];
-        for (let i = 0; i < inv; i += 1) {
-          inverted[i] += 12;
+
+    const alignToAnchor = (candidate: number[], anchor: number, mode: string): number[] => {
+      const sorted = [...candidate].sort((a, b) => a - b);
+      const top = sorted[sorted.length - 1];
+      const bottom = sorted[0];
+      let best = sorted;
+      let bestDistance = Number.POSITIVE_INFINITY;
+      for (let shift = -4; shift <= 4; shift += 1) {
+        const shifted = sorted.map((n) => n + shift * 12);
+        const shiftedTop = Math.max(...shifted);
+        const shiftedBottom = Math.min(...shifted);
+        if (mode === 'above' && shiftedBottom < anchor) {
+          continue;
         }
-        inverted.sort((a, b) => a - b);
-        for (let shift = -2; shift <= 2; shift += 1) {
-          results.push(inverted.map((n) => n + 12 * shift));
+        if ((mode === 'below' || mode === 'duck') && shiftedTop > anchor) {
+          continue;
+        }
+        const target = mode === 'above' ? shiftedBottom : shiftedTop;
+        const distance = Math.abs(anchor - target);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = shifted;
         }
       }
-      return results;
+      if (bestDistance === Number.POSITIVE_INFINITY) {
+        return mode === 'above' ? sorted.map((n) => n + 12) : sorted.map((n) => n - 12);
+      }
+      return best;
     };
 
     return this.mapPatternValues(pattern, (value) => {
-      if (!Array.isArray(value)) {
+      const { chord, meta } = toChordNotes(value);
+      if (!chord || chord.length === 0) {
         return value;
       }
-      const numeric = value.map((v) => Number(v)).filter((v) => Number.isFinite(v));
-      if (numeric.length === 0) {
-        return value;
-      }
-      const candidates = candidatesFor(numeric);
-      let selected = candidates[0];
 
-      if (lastVoicing) {
-        let bestScore = Number.POSITIVE_INFINITY;
-        for (const candidate of candidates) {
-          const candidateScore = score(candidate, lastVoicing);
-          if (candidateScore < bestScore) {
-            bestScore = candidateScore;
-            selected = candidate;
-          }
+      const anchor = chordAnchor(meta.anchor);
+      const mode = typeof meta.mode === 'string' ? meta.mode : 'below';
+      const offset = typeof meta.offset === 'number' ? meta.offset : 0;
+      const octaves = typeof meta.octaves === 'number' ? meta.octaves : 1;
+      const nSpec = this.coerceNSpec(meta.n);
+      if (mode === 'root' && meta.anchor === undefined) {
+        throw new Error('mode("root") requires an anchor note');
+      }
+
+      const dictName =
+        typeof meta.dict === 'string'
+          ? meta.dict
+          : typeof meta.dictionary === 'string'
+            ? meta.dictionary
+            : undefined;
+      const chordSymbol =
+        typeof meta.chordSymbol === 'string'
+          ? meta.chordSymbol
+          : typeof meta.chord === 'string'
+            ? meta.chord
+            : undefined;
+      if (dictName) {
+        const rendered = renderVoicing({
+          dictName,
+          chordSymbol,
+          chordNotes: chord,
+          anchorMidi: anchor,
+          mode,
+          offset,
+          n: nSpec,
+          octaves,
+        });
+        if (!rendered) {
+          throw new Error(`Unknown chord "${chordSymbol ?? chord.join(',')}" for dict "${dictName}"`);
         }
-      } else {
-        let bestDistance = Number.POSITIVE_INFINITY;
-        for (const candidate of candidates) {
-          const top = Math.max(...candidate);
-          const distance = Math.abs(top - anchor);
-          if (distance < bestDistance) {
-            bestDistance = distance;
-            selected = candidate;
-          }
+        const trace = {
+          chordSymbol: chordSymbol ?? null,
+          chordNotes: chord,
+          dict: dictName,
+          anchor,
+          mode,
+          offset,
+          n: nSpec ?? null,
+          octaves,
+          rendered,
+        };
+        if (this.traceVoicing) {
+          this.logger.info(trace, 'Voicing resolved');
         }
+        lastVoicing = [...rendered].sort((a, b) => a - b);
+        if (this.traceEvents) {
+          return { value: rendered, _trace: trace };
+        }
+        return rendered;
+      }
+
+      const dictCandidates = null;
+      const candidates = dictCandidates ?? buildCandidates(chord);
+      const index = ((Math.floor(offset) % candidates.length) + candidates.length) % candidates.length;
+      const ordered = candidates.slice(index).concat(candidates.slice(0, index));
+
+      let selected = ordered[0];
+      let bestDistance = Number.POSITIVE_INFINITY;
+      let bestLeading = Number.POSITIVE_INFINITY;
+      for (const candidate of ordered) {
+        const aligned = alignToAnchor(candidate, anchor, mode);
+        const sorted = [...aligned].sort((a, b) => a - b);
+        const top = sorted[sorted.length - 1];
+        const bottom = sorted[0];
+        const target = mode === 'above' ? bottom : top;
+        const distance = Math.abs(anchor - target);
+        const leadingScore = lastVoicing ? candidateScore(aligned, lastVoicing) : 0;
+
+        if (
+          distance < bestDistance ||
+          (distance === bestDistance && leadingScore < bestLeading)
+        ) {
+          bestDistance = distance;
+          bestLeading = leadingScore;
+          selected = aligned;
+        }
+      }
+
+      if (mode === 'duck') {
+        selected = selected.filter((note) => note !== anchor);
       }
 
       lastVoicing = [...selected].sort((a, b) => a - b);
+      const voicingNotes = lastVoicing.length > 0 ? lastVoicing : selected;
+
+      if (typeof nSpec === 'number') {
+        return [scaleStep(voicingNotes, nSpec, octaves)];
+      }
+      if (Array.isArray(nSpec)) {
+        return nSpec.map((entry) => scaleStep(voicingNotes, Number(entry), octaves));
+      }
+
       return selected;
+    });
+  }
+
+  private applyChordNTransform(pattern: Pattern<unknown>, nPattern: Pattern<number | number[]>): Pattern<unknown> {
+    return this.combinePatterns(pattern, nPattern, (value, nValue) => {
+      const nPayload = Array.isArray(nValue) ? nValue.map((v) => Number(v)) : Number(nValue);
+      if (Array.isArray(value)) {
+        return { chord: value.map((v) => Number(v)), n: nPayload };
+      }
+      if (typeof value === 'string') {
+        const chord = resolveChordToken(value);
+        if (chord) {
+          return { chord, n: nPayload, chordSymbol: value };
+        }
+        return value;
+      }
+      if (typeof value === 'object' && value !== null) {
+        const obj = value as Record<string, unknown>;
+        if (Array.isArray(obj.chord)) {
+          return { ...obj, chord: obj.chord.map((v) => Number(v)), n: nPayload };
+        }
+        if (typeof obj.chord === 'string') {
+          const chord = resolveChordToken(obj.chord);
+          if (chord) {
+            return { ...obj, chord, n: nPayload, chordSymbol: obj.chord };
+          }
+        }
+      }
+      return value;
     });
   }
 
   private applyClipTransform(pattern: Pattern<unknown>, threshold: Pattern<unknown>): Pattern<unknown> {
     const numericThreshold = this.coerceNumberPattern(threshold);
-    return this.combinePatterns(pattern, numericThreshold, (value, limit) => {
-      const clamp = (v: number) => Math.min(v, Number(limit));
-      if (Array.isArray(value)) {
-        return value.map((v) => clamp(Number(v)));
-      }
-      if (typeof value === 'number') {
-        return clamp(value);
-      }
-      return value;
-    });
+    return (arc: Span) => {
+      const events = pattern(arc);
+      return events.map((event) => {
+        const clipValue = this.valueAt(numericThreshold, event.whole.begin);
+        if (clipValue === undefined) {
+          return event;
+        }
+        const clipNumeric = Number(clipValue);
+        if (!Number.isFinite(clipNumeric)) {
+          return event;
+        }
+        const value = event.value;
+        const existingControls =
+          value && typeof value === 'object' && !Array.isArray(value)
+            ? (value as Record<string, unknown>)._controls
+            : null;
+        const controls =
+          existingControls && typeof existingControls === 'object' && !Array.isArray(existingControls)
+            ? { ...(existingControls as Record<string, unknown>), clip: clipNumeric }
+            : { clip: clipNumeric };
+        const wrapped =
+          value && typeof value === 'object' && !Array.isArray(value) && 'value' in value
+            ? { ...(value as Record<string, unknown>), _controls: controls }
+            : { value, _controls: controls };
+        return { ...event, value: wrapped };
+      });
+    };
+  }
+
+  private applyControlTransform(
+    pattern: Pattern<unknown>,
+    controlName: string,
+    controlPattern: Pattern<unknown>
+  ): Pattern<unknown> {
+    return (arc: Span) => {
+      const events = pattern(arc);
+      return events.map((event) => {
+        const controlValue = this.valueAt(controlPattern, event.whole.begin);
+        if (controlValue === undefined) {
+          return event;
+        }
+        const value = event.value;
+        const existingControls =
+          value && typeof value === 'object' && !Array.isArray(value)
+            ? (value as Record<string, unknown>)._controls
+            : null;
+        const controls =
+          existingControls && typeof existingControls === 'object' && !Array.isArray(existingControls)
+            ? { ...(existingControls as Record<string, unknown>), [controlName]: controlValue }
+            : { [controlName]: controlValue };
+        const wrapped =
+          value && typeof value === 'object' && !Array.isArray(value) && 'value' in value
+            ? { ...(value as Record<string, unknown>), _controls: controls }
+            : { value, _controls: controls };
+        return { ...event, value: wrapped };
+      });
+    };
   }
 
   private resolveParamsForEvent(layer: ActivePattern, time: number): Record<string, unknown> {
@@ -743,7 +1183,47 @@ export class DriftEngine {
       }
     });
 
+    this.applyFxDefaults(resolved);
+
     return resolved;
+  }
+
+  private applyFxDefaults(params: Record<string, unknown>): void {
+    const profileDefaults = this.getFxProfileDefaults();
+    if (!profileDefaults && !this.fxDefaults) {
+      return;
+    }
+
+    if (params.room !== undefined) {
+      const roomDefaults = {
+        ...(profileDefaults?.room ?? {}),
+        ...(this.fxDefaults?.room ?? {}),
+      };
+      Object.entries(roomDefaults).forEach(([key, value]) => {
+        if (params[key] === undefined) {
+          params[key] = value;
+        }
+      });
+    }
+
+    if (params.phaser !== undefined) {
+      const phaserDefaults = {
+        ...(profileDefaults?.phaser ?? {}),
+        ...(this.fxDefaults?.phaser ?? {}),
+      };
+      Object.entries(phaserDefaults).forEach(([key, value]) => {
+        if (params[key] === undefined) {
+          params[key] = value;
+        }
+      });
+    }
+  }
+
+  private getFxProfileDefaults(): { room?: Record<string, unknown>; phaser?: Record<string, unknown> } | null {
+    if (!this.fxProfile) {
+      return null;
+    }
+    return this.fxProfileMap[this.fxProfile] ?? null;
   }
 
   private shiftPatternByPattern(
@@ -816,6 +1296,10 @@ export class DriftEngine {
 
     if (!resolved && layer.instrument) {
       resolved = layer.instrument;
+    }
+
+    if (!resolved && this.defaultInstrument) {
+      resolved = this.defaultInstrument;
     }
 
     if (this.isPannedValue(value)) {
@@ -895,6 +1379,8 @@ export class DriftEngine {
   ): void {
     const payload: Record<string, unknown> = { ...params };
 
+    this.normalizeFxParams(payload);
+
     if (sample) {
       payload.s = sample;
     }
@@ -902,12 +1388,162 @@ export class DriftEngine {
       payload.n = note;
     }
 
+    this.traceOscEvent(payload);
+
     if (this.scheduleAt && typeof time === 'number') {
       this.oscClient.playAt(payload, this.scheduleAt(time));
     } else {
       this.oscClient.play(payload);
     }
     this.logger.debug({ sample, note, params: payload }, 'Triggered event');
+  }
+
+  private normalizeFxParams(params: Record<string, unknown>): void {
+    this.applyGainProfile(params);
+    if (typeof params.phaser === 'number' && params.phaserrate === undefined) {
+      params.phaserrate = params.phaser;
+      delete params.phaser;
+    }
+    if (params.phaserrate !== undefined) {
+      if (params.phaserdepth === undefined) {
+        params.phaserdepth = 0.75;
+      }
+      if (params.phasercenter === undefined) {
+        params.phasercenter = 1000;
+      }
+      if (params.phasersweep === undefined) {
+        params.phasersweep = 2000;
+      }
+    }
+
+    if (params.room !== undefined && params.size === undefined) {
+      // Intentionally leave size unset unless the user provides size/roomsize or fxDefaults.
+    }
+
+    if (params.roomsize !== undefined && params.size === undefined) {
+      params.size = params.roomsize;
+      delete params.roomsize;
+    }
+  }
+
+  private traceOscEvent(payload: Record<string, unknown>): void {
+    if (!this.traceOscFile) {
+      return;
+    }
+
+    const oscArray: unknown[] = [];
+    const used = new Set<string>();
+
+    const pushPair = (key: string, value: unknown, alias?: string) => {
+      const outKey = alias ?? key;
+      oscArray.push(outKey, value);
+      used.add(key);
+      if (alias && alias !== key) {
+        used.add(alias);
+      }
+    };
+
+    const preferred = ['cps', 'cycle', 'delta', 'note', 'n', 'clip', 'room', 'shape', 'delay', 's'];
+    for (const key of preferred) {
+      if (key === 'note' && payload.note !== undefined) {
+        pushPair('note', payload.note);
+        continue;
+      }
+      if (key === 'n' && payload.n !== undefined && !used.has('note')) {
+        pushPair('n', payload.n, 'note');
+        continue;
+      }
+      if (payload[key] !== undefined && !used.has(key)) {
+        pushPair(key, payload[key]);
+      }
+    }
+
+    for (const [key, value] of Object.entries(payload)) {
+      if (value === undefined) {
+        continue;
+      }
+      if (used.has(key)) {
+        continue;
+      }
+      if (key === 'n' && used.has('note')) {
+        continue;
+      }
+      pushPair(key, value);
+    }
+
+    const formatted = util.inspect(oscArray, { breakLength: Infinity, compact: true });
+    const line = `received: /dirt/play ${formatted}`;
+    fs.appendFileSync(this.traceOscFile, `${line}\n`, 'utf8');
+  }
+
+  private applyGainProfile(params: Record<string, unknown>): void {
+    const profile = this.resolveGainProfile();
+    if (!profile) {
+      return;
+    }
+    const baseGain =
+      typeof params.gain === 'number' && Number.isFinite(params.gain) ? params.gain : 1;
+    let mapped = baseGain;
+    switch (profile.curve) {
+      case 'sqrt':
+        mapped = Math.sqrt(Math.max(0, baseGain));
+        break;
+      case 'pow2':
+        mapped = Math.pow(Math.max(0, baseGain), 2);
+        break;
+      case 'pow4':
+        mapped = Math.pow(Math.max(0, baseGain), 4);
+        break;
+      case 'linear':
+      default:
+        mapped = baseGain;
+        break;
+    }
+    if (typeof profile.masterGain === 'number' && Number.isFinite(profile.masterGain)) {
+      mapped *= profile.masterGain;
+    }
+    params.gain = mapped;
+  }
+
+  private resolveGainProfile(): { curve?: string; masterGain?: number } | null {
+    if (this.gainProfile && this.gainProfileMap[this.gainProfile]) {
+      return this.gainProfileMap[this.gainProfile];
+    }
+    if (this.gainDefaults) {
+      return this.gainDefaults;
+    }
+    return null;
+  }
+
+  private mapSampleNote(
+    sample: string | undefined,
+    bank: string | undefined,
+    note: number
+  ): { index: number; note: number } | null {
+    if (!sample) {
+      return null;
+    }
+    if (bank) {
+      const bankKey = `${bank}_${sample}`;
+      const bankNotes = this.sampleNoteMap.get(bankKey);
+      if (bankNotes) {
+        const bankIndex = bankNotes.indexOf(note);
+        if (bankIndex === -1) {
+          return null;
+        }
+        return { index: bankIndex, note };
+      }
+      return null;
+    }
+    const notes = this.sampleNoteMap.get(sample);
+    if (!notes || notes.length === 0) {
+      return null;
+    }
+    const index = notes.indexOf(note);
+    if (index === -1) {
+      return null;
+    }
+    return { index, note };
   }
 
   private isPannedValue(value: unknown): value is { value: unknown; pan: number } {
@@ -918,6 +1554,94 @@ export class DriftEngine {
       'pan' in value &&
       typeof (value as { pan: unknown }).pan === 'number'
     );
+  }
+
+  private unpackValueParams(
+    value: unknown,
+    params: Record<string, unknown>
+  ): { value: unknown; params: Record<string, unknown> } {
+    if (value && typeof value === 'object' && !Array.isArray(value) && 'value' in value) {
+      const { value: inner, _trace, _controls, ...rest } = value as Record<string, unknown>;
+      const merged: Record<string, unknown> = { ...params, ...rest };
+      if (_controls !== undefined) {
+        const baseControls = params._controls;
+        if (
+          baseControls &&
+          typeof baseControls === 'object' &&
+          !Array.isArray(baseControls) &&
+          typeof _controls === 'object' &&
+          !Array.isArray(_controls)
+        ) {
+          merged._controls = { ...(baseControls as Record<string, unknown>), ...(_controls as Record<string, unknown>) };
+        } else {
+          merged._controls = _controls;
+        }
+      }
+      if (_trace !== undefined) {
+        const baseTrace = params._trace;
+        if (
+          baseTrace &&
+          typeof baseTrace === 'object' &&
+          !Array.isArray(baseTrace) &&
+          typeof _trace === 'object' &&
+          !Array.isArray(_trace)
+        ) {
+          merged._trace = { ...(baseTrace as Record<string, unknown>), ...(_trace as Record<string, unknown>) };
+        } else {
+          merged._trace = _trace;
+        }
+      }
+      return { value: inner, params: merged };
+    }
+    return { value, params };
+  }
+
+  private traceEvent(
+    cycle: number,
+    instrument: string | undefined,
+    note: number | null,
+    sampleIndex: number | null,
+    traceMeta: Record<string, unknown> | null
+  ): void {
+    if (!this.traceEvents) {
+      return;
+    }
+    const line = [
+      `cycle=${cycle.toFixed(6)}`,
+      `instr=${instrument ?? 'none'}`,
+      note !== null ? `note=${note}` : null,
+      sampleIndex !== null ? `n=${sampleIndex}` : null,
+      traceMeta?.chordSymbol ? `chord=${traceMeta.chordSymbol}` : null,
+      traceMeta?.anchor !== undefined ? `anchor=${traceMeta.anchor}` : null,
+      traceMeta?.mode ? `mode=${traceMeta.mode}` : null,
+      traceMeta?.n !== undefined ? `step=${traceMeta.n}` : null,
+      traceMeta?.event && typeof traceMeta.event === 'object'
+        ? `whole=${Number((traceMeta.event as { whole?: number[] }).whole?.[0] ?? 0).toFixed(6)}..${Number((traceMeta.event as { whole?: number[] }).whole?.[1] ?? 0).toFixed(6)}`
+        : null,
+      traceMeta?.event && typeof traceMeta.event === 'object'
+        ? `part=${Number((traceMeta.event as { part?: number[] }).part?.[0] ?? 0).toFixed(6)}..${Number((traceMeta.event as { part?: number[] }).part?.[1] ?? 0).toFixed(6)}`
+        : null,
+      Array.isArray(traceMeta?.controls)
+        ? `ctrl=${(traceMeta.controls as Array<{ name?: unknown; time?: unknown; value?: unknown }>)
+            .map((entry) => {
+              const name = entry.name ?? 'control';
+              const time = typeof entry.time === 'number' ? entry.time.toFixed(6) : String(entry.time ?? '');
+              const value = typeof entry.value === 'number' ? entry.value : String(entry.value ?? '');
+              return `${name}@${time}=${value}`;
+            })
+            .join(',')}`
+        : null,
+      traceMeta?.valueKind ? `value=${traceMeta.valueKind}` : null,
+      traceMeta?.rendered ? `rendered=[${(traceMeta.rendered as number[]).join(',')}]` : null,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    if (this.traceFile) {
+      fs.appendFileSync(this.traceFile, `${line}\n`, 'utf8');
+    } else {
+      this.logger.info({ line }, 'Event trace');
+    }
   }
 
   /**
@@ -932,11 +1656,6 @@ export class DriftEngine {
       pattern = P.slow(ctx.speed, pattern);
     }
 
-    // Apply stack-level transforms first
-    ctx.transforms.forEach((transform) => {
-      pattern = transform(pattern);
-    });
-
     // Apply layer-specific transformations
     if (node.transformations) {
       node.transformations.forEach((t) => {
@@ -946,6 +1665,11 @@ export class DriftEngine {
         }
       });
     }
+
+    // Apply stack-level transforms after layer transforms
+    ctx.transforms.forEach((transform) => {
+      pattern = transform(pattern);
+    });
 
     const { params, paramPatterns } = this.compileParams({
       ...ctx.globalParams,
@@ -987,7 +1711,32 @@ export class DriftEngine {
           }
           this.emittedEvents.set(eventKey, e.whole.end);
           const resolvedParams = this.resolveParamsForEvent(layer, e.whole.begin);
-          this.trigger(e.value, layer, resolvedParams, e.whole.begin, e.whole.end);
+          if (this.traceTiming) {
+            const timing = {
+              whole: [e.whole.begin, e.whole.end],
+              part: [e.part.begin, e.part.end],
+            };
+            const existing =
+              resolvedParams._trace && typeof resolvedParams._trace === 'object' && !Array.isArray(resolvedParams._trace)
+                ? (resolvedParams._trace as Record<string, unknown>)
+                : null;
+            resolvedParams._trace = existing ? { ...existing, event: timing } : { event: timing };
+          }
+          try {
+            this.trigger(e.value, layer, resolvedParams, e.whole.begin, e.whole.end);
+          } catch (error) {
+            const err = error as Error;
+            this.logger.error(
+              {
+                error: err?.message ?? String(error),
+                stack: err?.stack,
+                layer: layer.id,
+                value: e.value,
+                params: resolvedParams,
+              },
+              'Trigger failed'
+            );
+          }
         }
       }
     }
@@ -1004,15 +1753,42 @@ export class DriftEngine {
     time: number,
     endTime: number
   ): void {
-    const baseParams = { ...params } as Record<string, unknown>;
+    let baseParams = { ...params } as Record<string, unknown>;
+    const unpacked = this.unpackValueParams(value, baseParams);
+    value = unpacked.value;
+    baseParams = unpacked.params;
+    this.resolveDeferredControls(baseParams, time);
+    this.applyFxDefaults(baseParams);
+    const traceMeta =
+      typeof baseParams._trace === 'object' && baseParams._trace !== null
+        ? (baseParams._trace as Record<string, unknown>)
+        : null;
+    if (traceMeta) {
+      delete baseParams._trace;
+    }
+    const effectiveCps = typeof baseParams.cps === 'number' ? baseParams.cps : this.cps;
     if (baseParams.cps === undefined) {
-      baseParams.cps = this.cps;
+      baseParams.cps = effectiveCps;
     }
     if (baseParams.cycle === undefined) {
       baseParams.cycle = time;
     }
     if (baseParams.delta === undefined) {
-      baseParams.delta = endTime - time;
+      const baseDuration = endTime - time;
+      let duration = baseDuration;
+      const dur = typeof baseParams.dur === 'number' ? baseParams.dur : undefined;
+      const durationParam = typeof baseParams.duration === 'number' ? baseParams.duration : undefined;
+      if (durationParam !== undefined) {
+        duration = durationParam;
+      } else if (dur !== undefined) {
+        duration = dur;
+      }
+      if (typeof baseParams.clip === 'number') {
+        duration *= baseParams.clip;
+      } else if (typeof baseParams.legato === 'number') {
+        duration *= baseParams.legato;
+      }
+      baseParams.delta = duration / effectiveCps;
     }
     if (baseParams.orbit === undefined) {
       baseParams.orbit = 0;
@@ -1020,6 +1796,11 @@ export class DriftEngine {
     const resolvedInstrument = this.resolveInstrument(layer, value, baseParams, time);
     const normalized = this.normalizeTriggerValue(value);
     const isSynth = this.isSynth(resolvedInstrument);
+    const bankParam = typeof baseParams.bank === 'string' ? baseParams.bank : undefined;
+    const sampleMap =
+      !isSynth && resolvedInstrument && !bankParam
+        ? this.mapSampleNote.bind(this, resolvedInstrument, undefined)
+        : null;
 
     if (Array.isArray(normalized)) {
       const noteOverride =
@@ -1040,26 +1821,67 @@ export class DriftEngine {
               noteParams.freq = 440 * Math.pow(2, (Number(note) - 69) / 12);
             }
           } else {
-            noteParams.n = Number(note);
-          }
+            const mapped = sampleMap ? sampleMap(Number(note)) : null;
+            if (!mapped) {
+              throw new Error(`Sample ${resolvedInstrument ?? 'unknown'} missing note ${Number(note)}`);
+            }
+            noteParams.n = mapped.index;
+            delete noteParams.note;
+            delete noteParams.freq;
+            this.traceEvent(time, resolvedInstrument, mapped.note, mapped.index, traceMeta);
+            }
           this.emitEvent(resolvedInstrument, undefined, noteParams, time);
         });
         return;
       }
 
-      if (baseParams.n !== undefined || baseParams.note !== undefined || baseParams.midinote !== undefined) {
-        this.emitEvent(resolvedInstrument, undefined, baseParams, time);
+      if (
+        (baseParams.n !== undefined && !Array.isArray(baseParams.n)) ||
+        (baseParams.note !== undefined && !Array.isArray(baseParams.note)) ||
+        (baseParams.midinote !== undefined && !Array.isArray(baseParams.midinote))
+      ) {
+        const overrideParams = { ...baseParams };
+        delete overrideParams.n;
+        delete overrideParams.note;
+        delete overrideParams.midinote;
+        normalized.forEach((note) => {
+          const noteParams = { ...overrideParams };
+          if (isSynth) {
+            noteParams.note = Number(note);
+            if (noteParams.freq === undefined) {
+              noteParams.freq = 440 * Math.pow(2, (Number(note) - 69) / 12);
+            }
+          } else {
+            const mapped = sampleMap ? sampleMap(Number(note)) : null;
+            if (!mapped) {
+              throw new Error(`Sample ${resolvedInstrument ?? 'unknown'} missing note ${Number(note)}`);
+            }
+            noteParams.n = mapped.index;
+            delete noteParams.note;
+            delete noteParams.freq;
+            this.traceEvent(time, resolvedInstrument, mapped.note, mapped.index, traceMeta);
+            }
+          this.emitEvent(resolvedInstrument, undefined, noteParams, time);
+        });
         return;
       }
       normalized.forEach((note) => {
-        const noteParams = { ...baseParams };
+        const noteParams = { ...baseParams } as Record<string, unknown>;
         if (isSynth) {
           noteParams.note = note;
           if (noteParams.freq === undefined) {
             noteParams.freq = 440 * Math.pow(2, (note - 69) / 12);
           }
+          this.traceEvent(time, resolvedInstrument, note, null, traceMeta);
         } else {
-          noteParams.n = note;
+          const mapped = sampleMap ? sampleMap(note) : null;
+          if (!mapped) {
+            throw new Error(`Sample ${resolvedInstrument ?? 'unknown'} missing note ${note}`);
+          }
+          noteParams.n = mapped.index;
+          delete noteParams.note;
+          delete noteParams.freq;
+          this.traceEvent(time, resolvedInstrument, mapped.note, mapped.index, traceMeta);
         }
         this.emitEvent(resolvedInstrument, undefined, noteParams, time);
       });
@@ -1068,15 +1890,48 @@ export class DriftEngine {
 
     if (typeof normalized === 'number' && isSynth) {
       if (baseParams.note === undefined && baseParams.midinote === undefined && baseParams.n === undefined) {
-        const noteParams = { ...baseParams, note: normalized };
+        const noteParams = { ...baseParams, note: normalized } as Record<string, unknown>;
         if (noteParams.freq === undefined) {
           noteParams.freq = 440 * Math.pow(2, (normalized - 69) / 12);
         }
+        this.traceEvent(time, resolvedInstrument, normalized, null, traceMeta);
         this.emitEvent(resolvedInstrument, undefined, noteParams, time);
         return;
       }
     }
 
+    if (!isSynth && typeof normalized === 'number') {
+      const mapped = sampleMap ? sampleMap(normalized) : null;
+      if (sampleMap) {
+        if (!mapped) {
+          throw new Error(`Sample ${resolvedInstrument ?? 'unknown'} missing note ${normalized}`);
+        }
+        const noteParams = { ...baseParams, n: mapped.index } as Record<string, unknown>;
+        delete noteParams.note;
+        delete noteParams.freq;
+        this.traceEvent(time, resolvedInstrument, mapped.note, mapped.index, traceMeta);
+        this.emitEvent(resolvedInstrument, undefined, noteParams, time);
+        return;
+      }
+      const noteParams = { ...baseParams, n: normalized } as Record<string, unknown>;
+      delete noteParams.note;
+      delete noteParams.freq;
+      this.traceEvent(time, resolvedInstrument, normalized, normalized, traceMeta);
+      this.emitEvent(resolvedInstrument, undefined, noteParams, time);
+      return;
+    }
+
+    const fallbackTrace =
+      this.traceEvents && (typeof normalized !== 'number' && !Array.isArray(normalized))
+        ? { ...(traceMeta ?? {}), valueKind: typeof normalized }
+        : traceMeta;
+    this.traceEvent(
+      time,
+      resolvedInstrument,
+      typeof normalized === 'number' ? normalized : null,
+      null,
+      fallbackTrace
+    );
     this.emitEvent(resolvedInstrument, normalized, baseParams, time);
   }
 
@@ -1110,8 +1965,62 @@ export class DriftEngine {
       return `[${value.map((entry) => this.valueToKey(entry)).join(',')}]`;
     }
     if (typeof value === 'object') {
-      return JSON.stringify(value);
+      const sanitized = { ...(value as Record<string, unknown>) };
+      delete sanitized._controls;
+      delete sanitized._trace;
+      return JSON.stringify(sanitized);
     }
     return String(value);
+  }
+
+  private resolveDeferredControls(params: Record<string, unknown>, time: number): void {
+    const deferred = params._controls;
+    if (!deferred || typeof deferred !== 'object' || Array.isArray(deferred)) {
+      return;
+    }
+
+    const resolved: Record<string, unknown> = {};
+    const traceControls: Array<{ name: string; time: number; value: unknown }> = [];
+
+    for (const [name, control] of Object.entries(deferred as Record<string, unknown>)) {
+      let value: unknown;
+      if (typeof control === 'function') {
+        value = this.valueAt(control as Pattern<unknown>, time);
+      } else {
+        value = control;
+      }
+
+      if (value === undefined) {
+        continue;
+      }
+
+      if (name === 'clip') {
+        const numeric = Number(value);
+        if (!Number.isFinite(numeric)) {
+          continue;
+        }
+        resolved.clip = numeric;
+        value = numeric;
+      } else {
+        resolved[name] = value;
+      }
+
+      if (this.traceTiming) {
+        traceControls.push({ name, time, value });
+      }
+    }
+
+    delete params._controls;
+    Object.assign(params, resolved);
+
+    if (this.traceTiming && traceControls.length > 0) {
+      const existing =
+        params._trace && typeof params._trace === 'object' && !Array.isArray(params._trace)
+          ? (params._trace as Record<string, unknown>)
+          : null;
+      const controls = Array.isArray(existing?.controls) ? ([...(existing?.controls as unknown[])] as unknown[]) : [];
+      controls.push(...traceControls);
+      params._trace = existing ? { ...existing, controls } : { controls };
+    }
   }
 }
