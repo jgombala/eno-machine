@@ -6,7 +6,8 @@
     "defaultInstrument": "default",
     "resetCycle": true,
     "traceEvents": true,
-    "traceFile": "/tmp/drift-drums-trace.log"
+    "traceFile": "/tmp/drift-drums-trace.log",
+    "traceOscFile": "/tmp/drift-drums-osc.log"
   },
   "gainProfile": "boosted",
   "root": {

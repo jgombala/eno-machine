@@ -351,19 +351,24 @@ export function ply<T>(n: number, pattern: Pattern<T>): Pattern<T> {
     for (const event of events) {
       const eventDur = event.whole.end - event.whole.begin;
       const subDur = eventDur / n;
-      const value = scaleEventValue(event.value, n);
       
       for (let i = 0; i < n; i++) {
+        const subBegin = event.whole.begin + i * subDur;
+        const subEnd = event.whole.begin + (i + 1) * subDur;
+        const partBegin = Math.max(event.part.begin, subBegin);
+        const partEnd = Math.min(event.part.end, subEnd);
+        if (partBegin >= partEnd) continue;
+
         result.push({
           ...event,
-          value,
+          // Match Strudel/Tidal ply: each repetition becomes its own event span.
           whole: {
-            begin: event.whole.begin + i * subDur,
-            end: event.whole.begin + (i + 1) * subDur,
+            begin: subBegin,
+            end: subEnd,
           },
           part: {
-            begin: Math.max(event.part.begin, event.whole.begin + i * subDur),
-            end: Math.min(event.part.end, event.whole.begin + (i + 1) * subDur),
+            begin: partBegin,
+            end: partEnd,
           },
         });
       }
@@ -371,42 +376,6 @@ export function ply<T>(n: number, pattern: Pattern<T>): Pattern<T> {
     
     return result;
   };
-}
-
-function scaleEventValue<T>(value: T, factor: number): T {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return value;
-  }
-  const wrapped = value as Record<string, unknown>;
-  const next: Record<string, unknown> = { ...wrapped };
-
-  if (typeof next.legato === 'number') {
-    next.legato = next.legato / factor;
-  }
-  if (next._controls && typeof next._controls === 'object' && !Array.isArray(next._controls)) {
-    const controls = { ...(next._controls as Record<string, unknown>) };
-    if (controls.legato !== undefined) {
-      controls.legato = scaleControl(controls.legato, factor);
-    }
-    next._controls = controls;
-  }
-
-  return next as T;
-}
-
-function scaleControl(control: unknown, factor: number): unknown {
-  if (typeof control === 'number') {
-    return control / factor;
-  }
-  if (typeof control === 'function') {
-    const pattern = control as Pattern<unknown>;
-    return (arc: Span): Event<unknown>[] =>
-      pattern(arc).map((event) => ({
-        ...event,
-        value: typeof event.value === 'number' ? event.value / factor : event.value,
-      }));
-  }
-  return control;
 }
 
 /**
@@ -423,51 +392,15 @@ function scaleControl(control: unknown, factor: number): unknown {
  * @returns Pattern sampled at regular intervals
  */
 export function segment<T>(n: number, pattern: Pattern<T>): Pattern<T> {
+  if (n <= 0) return pattern;
   return (arc: Span): Event<T>[] => {
-    const result: Event<T>[] = [];
+    const events = pattern(arc);
+    const epsilon = 1e-9;
 
-    const valueAtTime = (time: Time): T | undefined => {
-      const sampleArc: Span = { begin: time, end: time + 1e-6 };
-      const events = pattern(sampleArc);
-      if (events.length === 0) {
-        return undefined;
-      }
-      const match = events.find((event) => event.whole.begin <= time && event.whole.end > time);
-      return match ? match.value : events[0].value;
-    };
-
-    // For each segment in the query arc
-    const startSeg = Math.floor(arc.begin * n);
-    const endSeg = Math.ceil(arc.end * n);
-
-    for (let i = startSeg; i < endSeg; i++) {
-      const segStart = i / n;
-      const segEnd = (i + 1) / n;
-
-      const value = valueAtTime(segStart);
-      if (value === undefined) {
-        continue;
-      }
-
-      const segArc: Span = {
-        begin: Math.max(arc.begin, segStart),
-        end: Math.min(arc.end, segEnd),
-      };
-
-      result.push({
-        value,
-        whole: {
-          begin: segStart,
-          end: segEnd,
-        },
-        part: {
-          begin: segArc.begin,
-          end: segArc.end,
-        },
-      });
-    }
-
-    return result;
+    return events.filter((event) => {
+      const pos = cyclePos(event.whole.begin) * n;
+      return Math.abs(pos - Math.round(pos)) < epsilon;
+    });
   };
 }
 

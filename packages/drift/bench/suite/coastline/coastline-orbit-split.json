@@ -1,0 +1,358 @@
+{
+  "meta": {
+    "version": "1.0",
+    "title": "Coastline by @eddyflux (Orbit Split)",
+    "description": "Benchmark test for Drift - Complex pattern with chords, LFOs, and effects",
+    "cps": 0.75,
+    "resetCycle": true,
+    "defaultInstrument": "default",
+    "traceEvents": true,
+    "traceFile": "/tmp/drift-coastline-orbit-split-trace.log",
+    "traceOscFile": "/tmp/drift-coastline-orbit-split-osc.log"
+  },
+  "definitions": {
+    "chords": {
+      "type": "sequence",
+      "pattern": "<Bbm9 Fm9>/4",
+      "transformations": [
+        {
+          "func": "dict",
+          "args": [
+            "ireal"
+          ]
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "stack",
+        "name": "DRUMS",
+        "children": [
+          {
+            "type": "layer",
+            "name": "kick",
+            "source": {
+              "type": "sequence",
+              "pattern": "bd"
+            },
+            "params": {
+              "bank": "crate"
+            },
+            "transformations": [
+              {
+                "func": "struct",
+                "args": [
+                  {
+                    "type": "sequence",
+                    "pattern": "<[x*<1 2> [~@3 x]] x>"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "layer",
+            "name": "snare_rim",
+            "source": {
+              "type": "sequence",
+              "pattern": "~ [rim, sd:<2 3>]"
+            },
+            "params": {
+              "bank": "crate",
+              "room": {
+                "type": "sequence",
+                "pattern": "<0 .2>"
+              }
+            }
+          },
+          {
+            "type": "layer",
+            "name": "hihat",
+            "source": {
+              "type": "sequence",
+              "pattern": "[0 <1 3>]*<2!3 4>"
+            },
+            "instrument": "hh",
+            "params": {
+              "bank": "crate"
+            }
+          },
+          {
+            "type": "layer",
+            "name": "ride",
+            "source": {
+              "type": "sequence",
+              "pattern": "rd:<1!3 2>*2"
+            },
+            "params": {
+              "bank": "crate",
+              "gain": 0.5
+            },
+            "transformations": [
+              {
+                "func": "mask",
+                "args": [
+                  {
+                    "type": "sequence",
+                    "pattern": "<0 0 1 1>/16"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "transformations": [
+          {
+            "func": "mask",
+            "args": [
+              {
+                "type": "sequence",
+                "pattern": "<[0 1] 1 1 1>/16",
+                "transformations": [
+                  {
+                    "func": "early",
+                    "args": [
+                      0.5
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "layer",
+        "name": "CHORDS",
+        "source": {
+          "type": "ref",
+          "name": "chords"
+        },
+        "instrument": "gm_epiano1:1",
+        "params": {
+          "phaser": 4,
+          "room": 0.5
+        },
+        "transformations": [
+          {
+            "func": "offset",
+            "args": [
+              -1
+            ]
+          },
+          {
+            "func": "voicing",
+            "args": []
+          }
+        ]
+      },
+      {
+        "type": "layer",
+        "name": "BASS",
+        "source": {
+          "type": "sequence",
+          "pattern": "<0!3 1*2>"
+        },
+        "instrument": "gm_acoustic_bass",
+        "transformations": [
+          {
+            "func": "set",
+            "args": [
+              {
+                "type": "ref",
+                "name": "chords"
+              }
+            ]
+          },
+          {
+            "func": "mode",
+            "args": [
+              "root:g2"
+            ]
+          },
+          {
+            "func": "voicing",
+            "args": []
+          }
+        ]
+      },
+      {
+        "type": "layer",
+        "name": "MELODY",
+        "source": {
+          "type": "ref",
+          "name": "chords"
+        },
+        "params": {
+          "room": 0.75,
+          "shape": 0.3,
+          "delay": 0.25,
+          "fm": {
+            "type": "multiply",
+            "left": {
+              "type": "literal",
+              "value": 1
+            },
+            "right": {
+              "type": "signal",
+              "signal": "sine",
+              "range": [
+                3,
+                8
+              ],
+              "transformations": [
+                {
+                  "func": "slow",
+                  "args": [
+                    8
+                  ]
+                }
+              ]
+            }
+          },
+          "lpf": {
+            "type": "multiply",
+            "left": {
+              "type": "literal",
+              "value": 1
+            },
+            "right": {
+              "type": "signal",
+              "signal": "sine",
+              "range": [
+                500,
+                1000
+              ],
+              "transformations": [
+                {
+                  "func": "slow",
+                  "args": [
+                    8
+                  ]
+                }
+              ]
+            }
+          },
+          "lpq": 5,
+          "gain": {
+            "type": "multiply",
+            "left": {
+              "type": "literal",
+              "value": 1
+            },
+            "right": {
+              "type": "signal",
+              "signal": "perlin",
+              "range": [
+                0.6,
+                0.9
+              ]
+            }
+          },
+          "orbit": 1
+        },
+        "transformations": [
+          {
+            "func": "n",
+            "args": [
+              {
+                "type": "sequence",
+                "pattern": "[0 <4 3 <2 5>>*2](<3 5>,8)"
+              }
+            ]
+          },
+          {
+            "func": "anchor",
+            "args": [
+              "D5"
+            ]
+          },
+          {
+            "func": "voicing",
+            "args": []
+          },
+          {
+            "func": "segment",
+            "args": [
+              4
+            ]
+          },
+          {
+            "func": "clip",
+            "args": [
+              {
+                "type": "signal",
+                "signal": "rand",
+                "range": [
+                  0.4,
+                  0.8
+                ]
+              }
+            ]
+          },
+          {
+            "func": "rarely",
+            "args": [
+              {
+                "func": "ply",
+                "args": [
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "func": "chunk",
+            "args": [
+              4,
+              {
+                "func": "fast",
+                "args": [
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "func": "mask",
+            "args": [
+              {
+                "type": "sequence",
+                "pattern": "<0 1 1 0>/16"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "transformations": [
+      {
+        "func": "late",
+        "args": [
+          {
+            "type": "sequence",
+            "pattern": "[0 .01]*4"
+          }
+        ]
+      },
+      {
+        "func": "late",
+        "args": [
+          {
+            "type": "sequence",
+            "pattern": "[0 .01]*2"
+          }
+        ]
+      },
+      {
+        "func": "size",
+        "args": [
+          4
+        ]
+      }
+    ]
+  }
+}

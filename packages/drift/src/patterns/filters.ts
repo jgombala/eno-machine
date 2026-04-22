@@ -95,10 +95,11 @@ export function mask<T>(
 
 /**
  * Struct - apply a boolean pattern as a rhythmic structure
- * 
- * Similar to mask but the boolean pattern defines the rhythm,
- * and the value pattern provides the values.
- * 
+ *
+ * Matches Strudel's struct semantics (keepif.out): structure comes from the
+ * boolean pattern and values come from the pattern, without inventing values
+ * in empty segments.
+ *
  * @param boolPattern - Pattern defining the rhythm structure
  * @param pattern - Pattern providing values
  * @returns Pattern with rhythm from boolPattern and values from pattern
@@ -109,33 +110,27 @@ export function struct<T>(
 ): Pattern<T> {
   return (arc: Span): Event<T>[] => {
     const boolEvents = boolPattern(arc);
-    const valueEvents = pattern(arc);
-    
+
     const result: Event<T>[] = [];
-    
-    // For each true boolean event, find a value from the pattern
+
+    // For each true boolean event, keep overlapping value events
     for (const bEvent of boolEvents) {
       if (!bEvent.value) continue;
-      
-      // Find overlapping value events
-      const overlapping = valueEvents.filter((vEvent) => {
-        return (
-          vEvent.whole.begin < bEvent.whole.end &&
-          vEvent.whole.end > bEvent.whole.begin
-        );
-      });
-      
-      if (overlapping.length > 0) {
-        // Use the first overlapping value
-        const vEvent = overlapping[0];
+
+      const valueEvents = pattern(bEvent.whole);
+      for (const vEvent of valueEvents) {
+        const partBegin = Math.max(vEvent.part.begin, bEvent.part.begin);
+        const partEnd = Math.min(vEvent.part.end, bEvent.part.end);
+        if (partBegin >= partEnd) continue;
+
         result.push({
           ...vEvent,
           whole: bEvent.whole,
-          part: bEvent.part,
+          part: { begin: partBegin, end: partEnd },
         });
       }
     }
-    
+
     return result;
   };
 }
@@ -153,7 +148,7 @@ export function degradeBy<T>(
 ): Pattern<T> {
   return (arc: Span): Event<T>[] => {
     const events = pattern(arc);
-    return events.filter((event) => deterministicRand(event.whole.begin) > probability);
+    return events.filter((event) => deterministicRand(event.whole.begin) >= probability);
   };
 }
 
@@ -179,7 +174,7 @@ export function unDegradeBy<T>(
 }
 
 function deterministicRand(time: Time): number {
-  // Align with Strudel's rand signal (sampled at event start).
+  // Align with Strudel's rand signal sampled at event start.
   return timeToRand(time);
 }
 

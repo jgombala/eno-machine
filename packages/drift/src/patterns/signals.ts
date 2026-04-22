@@ -282,25 +282,12 @@ export function square2(): Pattern<number> {
 }
 
 /**
- * Simple Perlin-like noise
- * 
- * This is a simplified version - TidalCycles uses proper Perlin noise
+ * Perlin noise in range [0, 1]
+ *
+ * Mirrors Tidal's `perlin = perlinWith (sig fromRational)`.
  */
 export function perlin(): Pattern<number> {
-  return (arc: Span): Event<number>[] => {
-    // Simple smooth noise using sine waves at different frequencies
-    const t = arc.begin;
-    const n1 = Math.sin(t * 1.3) * 0.5;
-    const n2 = Math.sin(t * 2.7) * 0.25;
-    const n3 = Math.sin(t * 5.1) * 0.125;
-    const value = (n1 + n2 + n3 + 1) / 2;
-    
-    return [{
-      whole: arc,
-      part: arc,
-      value: Math.max(0, Math.min(1, value)),
-    }];
-  };
+  return perlinWith(sig((t) => t));
 }
 
 /**

@@ -1206,7 +1206,14 @@ export class DriftEngine {
       });
     }
 
-    if (params.phaser !== undefined) {
+    const hasPhaserControl =
+      params.phaser !== undefined ||
+      params.phaserrate !== undefined ||
+      params.phaserdepth !== undefined ||
+      params.phasercenter !== undefined ||
+      params.phasersweep !== undefined;
+
+    if (hasPhaserControl) {
       const phaserDefaults = {
         ...(profileDefaults?.phaser ?? {}),
         ...(this.fxDefaults?.phaser ?? {}),
@@ -1400,25 +1407,25 @@ export class DriftEngine {
 
   private normalizeFxParams(params: Record<string, unknown>): void {
     this.applyGainProfile(params);
+
+    // Normalize known aliases to a single emitted control family.
+    if (params.fm === undefined && params.fmi !== undefined) {
+      params.fm = params.fmi;
+    }
+    if (params.lpf === undefined && params.cutoff !== undefined) {
+      params.lpf = params.cutoff;
+    }
+    if (params.lpq === undefined && params.resonance !== undefined) {
+      params.lpq = params.resonance;
+    }
+    delete params.fmi;
+    delete params.cutoff;
+    delete params.resonance;
+
     if (typeof params.phaser === 'number' && params.phaserrate === undefined) {
       params.phaserrate = params.phaser;
-      delete params.phaser;
     }
-    if (params.phaserrate !== undefined) {
-      if (params.phaserdepth === undefined) {
-        params.phaserdepth = 0.75;
-      }
-      if (params.phasercenter === undefined) {
-        params.phasercenter = 1000;
-      }
-      if (params.phasersweep === undefined) {
-        params.phasersweep = 2000;
-      }
-    }
-
-    if (params.room !== undefined && params.size === undefined) {
-      // Intentionally leave size unset unless the user provides size/roomsize or fxDefaults.
-    }
+    delete params.phaser;
 
     if (params.roomsize !== undefined && params.size === undefined) {
       params.size = params.roomsize;
@@ -1473,6 +1480,40 @@ export class DriftEngine {
 
     const formatted = util.inspect(oscArray, { breakLength: Infinity, compact: true });
     const line = `received: /dirt/play ${formatted}`;
+    fs.appendFileSync(this.traceOscFile, `${line}\n`, 'utf8');
+    this.traceOscDiagnostics(payload);
+  }
+
+  private traceOscDiagnostics(payload: Record<string, unknown>): void {
+    if (!this.traceOscFile) {
+      return;
+    }
+    const fmt = (key: string): string => {
+      const value = payload[key];
+      if (value === undefined) {
+        return `${key}=-`;
+      }
+      if (typeof value === 'number') {
+        return `${key}=${Number(value.toFixed(6))}`;
+      }
+      return `${key}=${String(value)}`;
+    };
+
+    const line = [
+      'fxdiag:',
+      fmt('cycle'),
+      fmt('delta'),
+      fmt('orbit'),
+      fmt('s'),
+      fmt('note'),
+      fmt('n'),
+      `[room ${fmt('room')} ${fmt('size')} ${fmt('roomsize')} ${fmt('roomlp')} ${fmt('roomfade')} ${fmt('roomdim')}]`,
+      `[delay ${fmt('delay')} ${fmt('delaytime')} ${fmt('delayfeedback')}]`,
+      `[phaser ${fmt('phaser')} ${fmt('phaserrate')} ${fmt('phaserdepth')} ${fmt('phasercenter')} ${fmt('phasersweep')}]`,
+      `[filter ${fmt('lpf')} ${fmt('lpq')} ${fmt('cutoff')} ${fmt('resonance')}]`,
+      `[fm ${fmt('fm')} ${fmt('fmi')}]`,
+    ].join(' ');
+
     fs.appendFileSync(this.traceOscFile, `${line}\n`, 'utf8');
   }
 

@@ -7,7 +7,8 @@
     "fxProfile": "lush",
     "resetCycle": true,
     "traceEvents": true,
-    "traceFile": "/tmp/drift-lead-full-trace.log"
+    "traceFile": "/tmp/drift-lead-full-trace.log",
+    "traceOscFile": "/tmp/drift-lead-full-osc.log"
   },
   "definitions": {
     "chords": {
@@ -23,7 +24,7 @@
       ]
     }
   },
-  "gainProfile": "boosted",
+  "gainProfile": "default",
   "root": {
     "type": "stack",
     "children": [

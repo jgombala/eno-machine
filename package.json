@@ -1,0 +1,14 @@
+{
+  "name": "eno-machine",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "dev:oblique:web": "npm run dev -w @eno-machine/oblique-web",
+    "dev:oblique:api": "npm run dev -w @eno-machine/oblique-api"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@eno-machine/oblique-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "python3 -m http.server 4173 -d src",
+    "build": "echo 'static prototype - no build step'",
+    "lint": "echo 'lint not configured yet'",
+    "test": "echo 'tests not configured yet'"
+  }
+}

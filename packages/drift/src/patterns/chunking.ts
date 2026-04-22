@@ -58,7 +58,7 @@ export function fit<T>(
   if (values.length === 0) {
     return silence();
   }
-  
+
   return innerJoin((arc: Span): Event<Pattern<T>>[] => {
     const perCycleEvents = perCyclePattern(arc);
     const result: Event<Pattern<T>>[] = [];
@@ -135,7 +135,7 @@ function chunkImpl<T>(
   if (n === 0) {
     return pattern;
   }
-  
+
   if (n > 0) {
     const binary = [true, ...Array(Math.max(0, n - 1)).fill(false)];
     const binaryPat = iterPattern(n, sequence(binary), true);

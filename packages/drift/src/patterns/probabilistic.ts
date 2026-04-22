@@ -57,7 +57,7 @@ export function sometimes<T>(
   transform: (p: Pattern<T>) => Pattern<T>,
   pattern: Pattern<T>
 ): Pattern<T> {
-  return sometimesBy(0.5, transform, pattern);
+  return someCyclesBy(0.5, transform, pattern);
 }
 
 /**
@@ -67,7 +67,7 @@ export function often<T>(
   transform: (p: Pattern<T>) => Pattern<T>,
   pattern: Pattern<T>
 ): Pattern<T> {
-  return sometimesBy(0.75, transform, pattern);
+  return someCyclesBy(0.75, transform, pattern);
 }
 
 /**
@@ -77,7 +77,7 @@ export function rarely<T>(
   transform: (p: Pattern<T>) => Pattern<T>,
   pattern: Pattern<T>
 ): Pattern<T> {
-  return sometimesBy(0.25, transform, pattern);
+  return someCyclesBy(0.25, transform, pattern);
 }
 
 /**
@@ -87,7 +87,7 @@ export function almostNever<T>(
   transform: (p: Pattern<T>) => Pattern<T>,
   pattern: Pattern<T>
 ): Pattern<T> {
-  return sometimesBy(0.1, transform, pattern);
+  return someCyclesBy(0.1, transform, pattern);
 }
 
 /**
@@ -97,7 +97,7 @@ export function almostAlways<T>(
   transform: (p: Pattern<T>) => Pattern<T>,
   pattern: Pattern<T>
 ): Pattern<T> {
-  return sometimesBy(0.9, transform, pattern);
+  return someCyclesBy(0.9, transform, pattern);
 }
 
 /**
@@ -142,13 +142,12 @@ export function someCyclesBy<T>(
 ): Pattern<T> {
   return (arc: Span) => {
     const cycle = Math.floor(arc.begin);
-    const rand = timeToRand(cycle);
-    
+    const rand = timeToRand(cycle + 0.5);
+
     if (rand < probability) {
       return transform(pattern)(arc);
-    } else {
-      return pattern(arc);
     }
+    return pattern(arc);
   };
 }
 

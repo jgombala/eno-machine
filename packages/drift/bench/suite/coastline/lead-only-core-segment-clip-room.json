@@ -24,7 +24,7 @@
       ]
     }
   },
-  "gainProfile": "boosted",
+  "gainProfile": "default",
   "root": {
     "type": "stack",
     "children": [

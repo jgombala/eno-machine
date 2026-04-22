@@ -500,7 +500,9 @@ export function innerJoin<T>(patternOfPatterns: Pattern<Pattern<T>>): Pattern<T>
     
     for (const outerEvent of outerEvents) {
       const innerPattern = outerEvent.value;
-      const innerEvents = innerPattern(arc);
+      // Query inner patterns within the outer event's active span to avoid
+      // duplicating events across unrelated outer occurrences.
+      const innerEvents = innerPattern(outerEvent.part);
       
       for (const innerEvent of innerEvents) {
         // Only include if inner event's part intersects with query arc

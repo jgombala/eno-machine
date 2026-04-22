@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { rand, irand, sine, sine2, cosine, saw, saw2, isaw, tri, tri2, square, square2, perlin, range, choose, wchoose, wchooseBy, sig, perlin2With, perlin2, xorwise, timeToIntSeed, intSeedToRand, timeToRand, timeToRands } from './signals';
+import { rand, irand, sine, sine2, cosine, saw, saw2, isaw, tri, tri2, square, square2, perlin, perlinWith, range, choose, wchoose, wchooseBy, sig, perlin2With, perlin2, xorwise, timeToIntSeed, intSeedToRand, timeToRand, timeToRands } from './signals';
 import { pure } from './primitives';
 import { Span } from '../types';
 
@@ -148,6 +148,13 @@ describe('Signal Generators', () => {
       expect(events).toHaveLength(1);
       expect(events[0].value).toBeGreaterThanOrEqual(0);
       expect(events[0].value).toBeLessThanOrEqual(1);
+    });
+
+    it('should match perlinWith(sig(t => t))', () => {
+      const p = perlin();
+      const reference = perlinWith(sig((t) => t));
+      const arc: Span = { begin: 9.375, end: 9.4 };
+      expect(p(arc)[0].value).toBeCloseTo(reference(arc)[0].value, 12);
     });
   });
 

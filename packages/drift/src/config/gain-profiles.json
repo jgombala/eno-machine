@@ -2,5 +2,9 @@
   "boosted": {
     "curve": "sqrt",
     "masterGain": 1.5
+  },
+  "default": {
+    "curve": "linear",
+    "masterGain": 1.0
   }
 }
