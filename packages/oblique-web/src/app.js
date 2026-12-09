@@ -1,3 +1,4 @@
+import { ROOM_CONFIGS } from "./room/room-config.js?stage=still";
 const API_BASE = "http://localhost:3101";
 
 const state = {
@@ -15,6 +16,11 @@ const seededChatBacklog = {};
 
 const app = document.getElementById("app");
 const DEMO_AUTH_STORAGE_KEY = "kyso.demoUser";
+const PLAYABLE_ROOM_PATH = "/rooms/moss-creek";
+const RELAY_ROOM_PATH = "/rooms/red-desert-relay";
+let playableRoom = null;
+let playablePath = null;
+let renderVersion = 0;
 
 const escapeHtml = (value) =>
   value
@@ -325,7 +331,9 @@ const renderLogin = () => `
         Rooms can be magical worlds or literal places: a misted forest chamber, a cold station, a cozy coffee bar.
       </p>
       <div class="button-row">
-        <button class="primary" data-action="demo-login">Demo sign in</button>
+        <a class="button primary" href="#${PLAYABLE_ROOM_PATH}">Play Moss Creek</a>
+        <a class="button" href="#${RELAY_ROOM_PATH}">Play Red Desert Relay</a>
+        <button data-action="demo-login">Demo sign in</button>
       </div>
       ${state.error ? `<p class="error">${escapeHtml(state.error)}</p>` : ""}
     </section>
@@ -341,7 +349,28 @@ const renderDashboard = () => `
         <h2 class="hero-title">Rooms are doors, not files.</h2>
         <p class="muted">Seeded by the API for now, but shaped like the product we actually want to build.</p>
         <div class="doors-grid">
+          <a class="door" href="#${PLAYABLE_ROOM_PATH}" style="--accent:#a9ce9a;">
+            <div class="door-frame"></div>
+            <span class="badge">Playable</span>
+            <div>
+              <h3>Moss Creek</h3>
+              <p>An evolving score in a misted forest chamber.</p>
+            </div>
+            <div class="door-footer">
+              <span>Enter room</span>
+            </div>
+          </a>
+          <a class="door" href="#${RELAY_ROOM_PATH}" style="--accent:#e7aa78;">
+            <div class="door-frame"></div>
+            <span class="badge">Playable</span>
+            <div>
+              <h3>Red Desert Relay</h3>
+              <p>A desert station with a driving acid rack and motion-controlled synths.</p>
+            </div>
+            <div class="door-footer"><span>Enter room</span></div>
+          </a>
           ${state.rooms
+            .filter((room) => room.id !== "room-red-desert-relay")
             .map(
               (room) => `
                 <a class="door" href="#/rooms/${room.id}" style="--accent:${escapeHtml(room.accentColor)};">
@@ -558,6 +587,39 @@ const bindEvents = () => {
 };
 
 const render = async () => {
+  const version = ++renderVersion;
+  const path = route();
+
+  const room = Object.hasOwn(ROOM_CONFIGS, path) ? ROOM_CONFIGS[path] : undefined;
+  if (room) {
+    stopChatStream();
+    if (playableRoom && playablePath === path) return;
+    playableRoom?.dispose();
+    playableRoom = null;
+    playablePath = null;
+    try {
+      const { mountPlayableRoom } = await import("./room/room-view.js?stage=still");
+      if (version !== renderVersion || route() !== path) return;
+      playableRoom = mountPlayableRoom(app, {
+        exitHref: state.user || restoreDemoUser() ? "#/rooms" : "#/login",
+        room,
+      });
+      playablePath = path;
+    } catch (error) {
+      if (version !== renderVersion || route() !== path) return;
+      app.innerHTML = `<div class="shell login"><section class="panel login-card">
+        <h1>${room.title}</h1>
+        <p role="status"></p>
+        <a class="button" href="#/login">Back to the lobby</a>
+      </section></div>`;
+      app.querySelector("[role=status]").textContent = error.message || "The room could not load.";
+    }
+    return;
+  }
+
+  playableRoom?.dispose();
+  playableRoom = null;
+  playablePath = null;
   state.error = null;
 
   try {
@@ -565,24 +627,26 @@ const render = async () => {
       state.user = restoreDemoUser();
     }
 
-    if (route() === "/login" || !state.user) {
+    if (path === "/login" || !state.user) {
       stopChatStream();
       app.innerHTML = renderLogin();
       bindEvents();
       return;
     }
 
-    if (route() === "/rooms") {
+    if (path === "/rooms") {
       stopChatStream();
       await loadRooms();
+      if (version !== renderVersion || route() !== path) return;
       app.innerHTML = renderDashboard();
       bindEvents();
       return;
     }
 
-    if (route().startsWith("/rooms/")) {
-      const roomId = route().split("/")[2];
+    if (path.startsWith("/rooms/")) {
+      const roomId = path.split("/")[2];
       await loadRoom(roomId);
+      if (version !== renderVersion || route() !== path) return;
       app.innerHTML = renderRoom(state.activeRoom);
       bindEvents();
       ensureChatStream();
@@ -594,6 +658,7 @@ const render = async () => {
 
     window.location.hash = "/rooms";
   } catch (error) {
+    if (version !== renderVersion || route() !== path) return;
     state.error = error.message;
     persistDemoUser(null);
     state.user = null;

@@ -145,8 +145,18 @@ vite.config.ts.timestamp-*
 # Local research (do not publish)
 _docs/_research/
 
-# Local docs (do not publish)
+# Local working copies, media, and private backups
 _docs/
+docs/**/*.wav
+docs/**/*.mp4
+docs/**/*.opus
+docs/**/*.flac
+docs/**/*.pcm
+docs/**/*.raw
+docs/**/*.f32
+docs/**/*.odb
+docs/**/*.tar.gz
+docs/**/*.bundle
 
 # Editor tooling
 .windsurf/

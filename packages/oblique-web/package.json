@@ -4,9 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "python3 -m http.server 4173 -d src",
-    "build": "echo 'static prototype - no build step'",
+    "dev": "python3 scripts/serve-room.py",
+    "dev:room": "npm run build:room && node scripts/render-kick-ab.mjs && python3 scripts/serve-room.py",
+    "build": "npm run build:room",
+    "build:room": "node scripts/build-engine.mjs && node scripts/build-open303.mjs && npm run build:glass-chamber",
+    "build:glass-chamber": "vite build --config opendaw/vite.config.mjs",
     "lint": "echo 'lint not configured yet'",
-    "test": "echo 'tests not configured yet'"
+    "test": "node --test",
+    "test:room:browser": "npm run build:room && node scripts/verify-open303.mjs && node scripts/smoke-room.mjs && node scripts/smoke-room.mjs --fallback && node scripts/smoke-room.mjs --relay && node scripts/smoke-room.mjs --relay --native && node scripts/smoke-room.mjs --glass"
+  },
+  "devDependencies": {
+    "@opendaw/studio-sdk": "0.0.192",
+    "vite": "7.3.8",
+    "yaml": "2.9.1"
   }
 }

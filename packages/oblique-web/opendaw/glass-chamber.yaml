@@ -1,0 +1,118 @@
+# Glass Chamber production recipe. Live engine reads these same values.
+version: 1
+title: Glass Chamber
+source:
+  reference: Dusso Labs / Wobbles
+  url: https://www.instagram.com/reel/Deo3kxCzNfi/
+  approach: Centered bass recedes into a wide, distorted reverb field.
+production_workflow:
+  - Compare the opening, bass gap, and return at matched loudness.
+  - Compose held pitches and sparse impacts on the project clock.
+  - Keep the centered sub out of the reverb sends.
+  - Drive the bowed and oscillator voices before spreading them into stereo.
+  - Saturate the dark reflection return after the plate, then band-limit it.
+  - Reopen the project and render full, reverb-muted, and drive-bypassed passes.
+  - Match the audition and reference at -19 integrated LUFS using constant gain.
+  - Match the room master to the approved audition gain and start with visual feedback off.
+  - Keep the same running effects graph when the room transport wraps.
+opendaw:
+  sdk: 0.0.192
+  sample_rate: 48000
+  bpm: 95
+  beats_per_bar: 4
+  ppq: 960
+  bars: 24
+  steps_per_bar: 16
+  loop_start_beat: 0
+  master_db: 3.15
+  audio_assets: []
+  # Each entry spans six bars and keeps the approved drone pitches.
+  phrases:
+    - { gain_db: 0, strike_gain: 1 }
+    - { gain_db: -0.7, strike_gain: 0.90 }
+    - { gain_db: 0.5, strike_gain: 0.97 }
+    - { gain_db: -0.4, strike_gain: 0.88 }
+controls:
+  drone: { initial: 50, filter_octaves: 1.2, bow_intensity_span: 0.29 }
+  reverb: { initial: 50, decay_span: 0.29, wet_db_span: 14 }
+  overdrive: { initial: 50, drive_db_span: 24 }
+# Each note is [beat within the six-bar phrase, length in beats, MIDI pitch, velocity, detune cents].
+# Each gain point is [beat within the phrase, dB relative to the channel fader].
+instruments:
+  pressure:
+    name: Centered sub pressure
+    type: Vaporisateur
+    volume_db: 4
+    settings: { attack: 0.041, release: 0.115, sustain: 1, cutoff: 116, resonance: 0.03, unisonCount: 1 }
+    oscillators:
+      - { waveform: 0, volume: 0 }
+      - { waveform: 0, octave: 1, volume: -30 }
+    params: [[29, 119]]
+    gain: [[0,-2], [1.3,0], [2.62,-0.6], [3.19,-3], [10.4,-1], [11.7,0], [14.1,-3], [18.3,-0.5], [21.2,-3], [23.9,-4], [24,-2]]
+    notes: [[0,3.18,29,0.94], [10.4,1.95,29,0.91], [14.11,0.78,29,0.87], [18.27,1.54,29,0.94], [20.21,0.96,29,0.79]]
+  impact:
+    name: Sub impact
+    type: OpenDrumKick
+    volume_db: -21
+    settings: { tune: 50, sweep: 0.047, pitch: 11, decay: 0.24, click: 0.05, tone: 980, rumble: 0.06 }
+    params: [[35,740]]
+    grid_pitch: 36
+    grid_gate: 0.16
+    notes: [[0,0.16,36,0.93], [2.02,0.16,36,0.55], [10.41,0.16,36,0.87], [14.13,0.16,36,0.72], [18.29,0.16,36,0.89], [20.21,0.16,36,0.62]]
+  bow:
+    name: Bowed bronze resonator
+    type: Korpus
+    volume_db: -18
+    settings: { exciter: 2, objectA: 5, objectB: 4, dampingA: 0.18, dampingB: 0.34, position: 0.31, intensity: 0.72, vibrato: 0.054, air: 0.26, widthA: 0.89, widthB: 0.82, levelA: 0.73, levelB: 0.61, routing: 1, couple: 0.64, tuneB: -6.3, volume: -6 }
+    params: [[176,6350]]
+    drive: { equation: asymmetric, inputGain: 21, outputGain: -9, mix: 0.82 }
+    corrode: { mode: 1, frequency: 990, width: 1.45, amount: 23 }
+    gain: [[0,-2], [3.2,1], [5.1,-1], [8.1,2], [10.4,-2], [13.96,1], [17.2,2], [20.2,-3], [23.9,-9], [24,-2]]
+    sends: { plate: -1, reflections: -3.5 }
+    notes: [[0.12,4.55,52,0.80,-13], [4.72,4.89,55,0.90,7], [9.62,3.85,52,0.78,-14], [13.6,3.89,55,0.87,-9], [17.95,1.98,52,0.89,-16]]
+  drones:
+    type: Vaporisateur
+    volume_db: -19
+    settings: { attack: 0.45, release: 0.52, sustain: 0.69, cutoff: 970, resonance: 0.22, unisonCount: 2, unisonDetune: 0.12, unisonStereo: 0.33 }
+    params: [[177,4200], [181,6100,370,-2,0.7071067811865476]]
+    drive: { equation: tanh, inputGain: 17, outputGain: -8, mix: 0.86 }
+    tidal: { depth: 0.46, offset: 0.15, channelOffset: 0.41 }
+    gain: [[0,-8], [2.4,-4], [3.7,1], [5.6,3], [7.8,1], [10.4,-3], [13.4,0], [16.8,2], [19.5,-1], [21.2,-7], [23.9,-15], [24,-8]]
+    sends: { plate: -1, reflections: -3 }
+    voices:
+      - name: Lower drifting oscillator
+        pan: -0.68
+        tidal_rate: 0.92
+        oscillators: [{ waveform: 2, volume: -7 }, { waveform: 1, volume: -20, octave: 1, tune: -0.11 }]
+        notes: [[0.43,3.1,53,0.67,-11], [3.5,5.7,57,0.77,-11], [9.1,4.7,53,0.69,-11], [13.32,6.48,57,0.78,-11]]
+      - name: Upper drifting oscillator
+        pan: 0.68
+        tidal_rate: 1.26
+        oscillators: [{ waveform: 1, volume: -7 }, { waveform: 1, volume: -20, octave: 1, tune: 0.13 }]
+        notes: [[0.43,3.1,60,0.67,13], [3.5,5.7,57,0.77,13], [9.1,4.7,60,0.69,13], [13.32,6.48,57,0.78,13]]
+  strike:
+    name: Electrical strike
+    type: OpenDrumPerc
+    volume_db: -28
+    settings: { tune: 568, ratio: 2.73, index: 0.77, bite: 0.033, pitch: 9, sweep: 0.018, decay: 0.24, curve: 0.24, noise: 0.22, drive: 9 }
+    params: [[458,7300]]
+    fold: { drive: 13, overSampling: 2, volume: -5 }
+    sends: { plate: 0, reflections: -1 }
+    grid_pitch: 63
+    grid_gate: 0.16
+    notes: [[1.04,0.16,63,0.68], [2.58,0.16,61,0.52], [4.86,0.16,66,0.62], [7.28,0.16,61,0.63], [9.35,0.16,62,0.84], [11.82,0.16,63,0.52], [13.22,0.16,66,0.58], [15.32,0.16,58,0.87], [17.71,0.16,63,0.64], [19.76,0.16,61,0.71]]
+effects:
+  plate:
+    name: Long dark plate
+    volume_db: -2.5
+    params: [[158,7300], [176,6300,1390,-5,0.71]]
+    settings: { preDelay: 26, bandwidth: 0.67, decay: 0.91, damping: 0.28, inputDiffusion1: 0.76, inputDiffusion2: 0.70, decayDiffusion1: 0.71, decayDiffusion2: 0.53, excursionRate: 0.34, excursionDepth: 0.61, dry: -72, wet: 0 }
+    gain: [[0,-7], [2.35,-7], [3.32,-2.5], [4.4,0], [9.19,0], [10.4,-2], [12.2,-2], [13.4,0], [16.9,1], [18.3,-1.5], [20.5,0], [23.42,3], [24,-7]]
+  reflections:
+    name: Overdriven stereo reflections
+    volume_db: -9
+    params: [[270,6200], [278,7250,1550,-3.3,0.82]]
+    delay: { delayMusical: 0, delayMillis: 342, preSyncTimeLeft: 0, preSyncTimeRight: 0, preMillisTimeLeft: 28, preMillisTimeRight: 118, feedback: 0.49, cross: 0.38, lfoSpeed: 0.29, lfoDepth: 0.16, dry: -12, wet: -3 }
+    settings: { preDelay: 13, bandwidth: 0.67, decay: 0.865, damping: 0.15, inputDiffusion1: 0.76, inputDiffusion2: 0.70, decayDiffusion1: 0.71, decayDiffusion2: 0.53, excursionRate: 0.34, excursionDepth: 0.61, dry: -72, wet: 0 }
+    drive: { equation: asymmetric, inputGain: 24, outputGain: -10, mix: 0.84 }
+    gain: [[0,-7], [2.35,-7], [3.32,-2.5], [4.4,0], [9.19,0], [10.4,-2], [12.2,-2], [13.4,0], [16.9,1], [18.3,-1.5], [20.5,0], [23.42,3], [24,-7]]

@@ -1,0 +1,15 @@
+Open303 by Robin Schmidt
+Source: https://github.com/RobinSchmidt/Open303/tree/313bf0d9ade7c1dcb6b3a74f5ea1780a29d70074/Source/DSPCode
+The original Open303 source is MIT licensed. Its license accompanies this notice.
+The DSP sources retain their original implementation. Whitespace was normalized.
+
+fft4g.c is from Takuya Ooura's General Purpose FFT Package.
+Copyright Takuya OOURA, 1996-2001
+https://www.kurims.kyoto-u.ac.jp/~ooura/fft.html
+Ooura permits use, copying, modification and distribution for any purpose
+without fee and requests a reference to the package when modified.
+
+The browser build links runtime components from WASI SDK 29.0.
+LLVM 21.1.4 source: https://github.com/llvm/llvm-project/tree/222fc11f2b8f
+wasi-libc source: https://github.com/WebAssembly/wasi-libc/tree/ac020b86fd44
+The corresponding notices accompany the browser artifact.
