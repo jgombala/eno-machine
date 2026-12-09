@@ -99,8 +99,6 @@ export class Clock {
     
     // Calculate drift: difference between expected and actual wake time
     const drift = actualTime - this.nextTickTime;
-    const driftMs = Number(drift) / 1e6;
-
     // Update current cycle based on actual time
     this.currentCycle = this.now();
 

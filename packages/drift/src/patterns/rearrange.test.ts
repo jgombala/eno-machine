@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { randrun, shuffle, scramble, toScale, toScalePrime } from './rearrange';
-import { sequence, pure } from './primitives';
+import { sequence } from './primitives';
 import { Span } from '../types';
 
 describe('Pattern Rearrangement Functions - RIGOROUS TESTS', () => {

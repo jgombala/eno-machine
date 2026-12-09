@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { zoomArc, zoom } from './zoom';
-import { pure, sequence } from './primitives';
+import { sequence } from './primitives';
 import { Span } from '../types';
 
 describe('Zoom Functions', () => {

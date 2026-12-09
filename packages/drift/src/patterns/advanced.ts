@@ -17,7 +17,7 @@
  */
 
 import { Pattern, Event, Span, Time } from '../types';
-import { stack, pure, slow, rotR, rotL, unwrap, outside, compress } from './primitives';
+import { stack, slow, rotR, rotL, unwrap, outside, compress } from './primitives';
 import { enclosingArc } from './utilities';
 import { zoom } from './transformations';
 import { loopFirst } from './combinators-advanced';

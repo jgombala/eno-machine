@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - 'jgombala/**'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  oblique-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint -w @eno-machine/oblique-contracts
+      - run: npm run lint -w @eno-machine/oblique-api
+      - run: npm run lint -w @eno-machine/oblique-web
+      - run: npm run test -w @eno-machine/oblique-contracts
+      - run: npm run test -w @eno-machine/oblique-api
+      - run: npm run test -w @eno-machine/oblique-web
+
+  drift-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w @eno-machine/drift
+      - name: Drift lint
+        id: drift_lint
+        continue-on-error: true
+        run: npm run lint -w @eno-machine/drift
+      - name: Drift tests
+        id: drift_test
+        continue-on-error: true
+        run: npm run test -w @eno-machine/drift -- --run
+      - name: Summarize Drift quality debt
+        if: always()
+        run: |
+          {
+            echo "## Drift quality"
+            echo ""
+            echo "- build: pass"
+            echo "- lint: ${{ steps.drift_lint.outcome }}"
+            echo "- test: ${{ steps.drift_test.outcome }}"
+            echo ""
+            echo "This job is informational until the existing Drift lint and test debt is paid down."
+          } >> "$GITHUB_STEP_SUMMARY"

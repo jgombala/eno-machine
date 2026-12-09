@@ -82,8 +82,8 @@ describe('Advanced Conditional Functions - RIGOROUS TESTS', () => {
       const arc: Span = { begin: 0, end: 1 };
       const events = result(arc);
       
-      // Structure comes from boolean pattern (2 events)
-      expect(events.length).toBe(2);
+      expect(events.length).toBe(4);
+      expect(events.map((event) => event.value)).toEqual([1, 2, 30, 40]);
     });
 
     it('should handle empty boolean pattern', () => {

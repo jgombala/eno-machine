@@ -20,8 +20,9 @@
 
 import { Pattern, Span, Time, Event } from '../types';
 import { stack, slowcat, fastcat } from './combinators';
-import { late } from './primitives';
+import { late, rev } from './primitives';
 import { choose } from './signals';
+import { chunk as chunkFromChunking } from './chunking';
 
 /**
  * Get position within cycle (0-1)
@@ -199,26 +200,11 @@ export function chunk<T>(
   transform: (p: Pattern<T>) => Pattern<T>,
   pattern: Pattern<T>
 ): Pattern<T> {
-  if (n <= 0) return pattern;
-  
-  const chunks: Pattern<T>[] = [];
-  
-  for (let i = 0; i < n; i++) {
-    const start = i / n;
-    const end = (i + 1) / n;
-    const transformed = transform(pattern);
-    const windowed = filterWhen(
-      (t) => {
-        const pos = cyclePos(t);
-        return pos >= start && pos < end;
-      },
-      transformed
-    );
-    chunks.push(windowed);
-  }
-  
-  // Stack all chunks together
-  return stack(...chunks);
+  return chunkFromChunking(
+    () => [{ value: n, whole: { begin: 0, end: 1 }, part: { begin: 0, end: 1 } }],
+    transform,
+    pattern
+  );
 }
 
 /**
@@ -510,7 +496,6 @@ export function withinPrime<T>(
  * Reference: reference-tidal/tidal-core/src/Sound/Tidal/UI.hs (line 849)
  */
 export function revArc<T>(start: number, end: number, pattern: Pattern<T>): Pattern<T> {
-  const { rev } = require('./primitives');
   return within(start, end, rev, pattern);
 }
 

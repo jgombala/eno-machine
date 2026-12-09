@@ -5,7 +5,6 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { DriftServer } from './server';
-import { DriftEngine } from './engine';
 import pino from 'pino';
 
 // Mock the engine
@@ -43,27 +42,12 @@ describe('DriftServer', () => {
 
   describe('POST /morph', () => {
     it('should accept valid configuration', async () => {
-      const config = {
-        meta: { version: '1.0', title: 'Test', cps: 1.0 },
-        root: {
-          type: 'layer',
-          source: { type: 'pattern', pattern: '0 1 2' },
-          instrument: 'bd',
-          params: {},
-        },
-      };
-
       // Note: This test requires the server to be started
       // For now, we just verify the engine method is called
       expect(mockEngine.loadConfig).toBeDefined();
     });
 
     it('should reject invalid configuration', () => {
-      const invalidConfig = {
-        // Missing root
-        meta: { version: '1.0', title: 'Invalid' },
-      };
-
       // Schema validation should fail
       expect(mockEngine.loadConfig).toBeDefined();
     });

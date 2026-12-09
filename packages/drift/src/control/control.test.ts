@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { unionValueMaps, hash, spin } from './control';
-import { VS, VF, VI, ValueMap } from '../types';
+import { VS, VF, ValueMap } from '../types';
 import { pure, sequence } from '../patterns/primitives';
 import { Span } from '../types';
 

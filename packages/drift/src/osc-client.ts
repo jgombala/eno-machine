@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-// @ts-ignore - node-osc types may not be available
+// @ts-expect-error - node-osc types may not be available
 import { Client, Server, Message } from 'node-osc';
 import type { Logger } from 'pino';
 

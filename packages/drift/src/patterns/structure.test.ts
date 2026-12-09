@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { permstep, substruct, randArcs, randStruct, stripe, slowstripe } from './structure';
-import { pure, sequence } from './primitives';
+import { sequence } from './primitives';
 import { Span } from '../types';
 
 describe('Structure Functions', () => {

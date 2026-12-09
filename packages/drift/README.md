@@ -39,6 +39,9 @@ npm install
 # Run in development mode with hot reload
 npm run dev
 
+# Run Drift + headless SuperDirt together
+npm run dev:stack
+
 # Run tests
 npm test
 
@@ -52,6 +55,8 @@ npm run build
 npm start
 ```
 
+`npm run dev:stack` requires `sclang` and SuperDirt on the machine.
+
 ## Environment Variables
 
 ```bash
@@ -59,9 +64,43 @@ PORT=3000              # HTTP server port
 CPS=1.0                # Cycles per second (default BPM)
 OSC_HOST=127.0.0.1     # SuperDirt host
 OSC_PORT=57120         # SuperDirt OSC port
+OSC_CONTROL_PORT=57130 # SuperDirt control port for synth/sample info and hush
+SAMPLE_CACHE_DIR=.sample-cache
+DIRT_OSC_PORT=57120
+DIRT_CONTROL_PORT=57130
+DIRT_SAMPLE_PATHS=
 LOG_LEVEL=info         # Log level (debug, info, warn, error)
 NODE_ENV=development   # Environment (development, production)
 ```
+
+## Runtime Modes and Health
+
+Drift now separates simple process health from real runtime readiness.
+
+### GET /pulse
+
+Basic process health and server status.
+
+### GET /ready
+
+Returns structured runtime readiness:
+
+```json
+{
+  "api": "ready",
+  "superdirt": "ready",
+  "osc": "ready",
+  "samples": "ready",
+  "runtimeMode": "full_runtime"
+}
+```
+
+`runtimeMode` values:
+
+- `api_only` — the Node API is up, but SuperDirt or sample/runtime readiness is incomplete
+- `full_runtime` — Drift can accept `/morph` and `/hush`
+
+`POST /morph` and `POST /hush` reject with `503` while Drift is only `api_only`.
 
 ## API Endpoints
 
@@ -185,6 +224,8 @@ Stop all patterns immediately.
 }
 ```
 
+Returns `503` if the full runtime is not ready.
+
 ### GET /crate/synths
 
 List SuperDirt synthdefs.
@@ -257,6 +298,40 @@ Load samples into SuperDirt (repo or paths). A request body is required.
 ### PATCH /crate
 
 Same behavior as POST; useful for hot-loading or updating repos.
+
+## Container Runtime
+
+The repo now includes a container-oriented runtime entrypoint for staging-style deployment:
+
+```bash
+docker build -f packages/drift/Dockerfile .
+docker compose -f packages/drift/docker-compose.runtime.yml up --build
+```
+
+The runtime entrypoint:
+
+1. starts headless SuperDirt
+2. starts Drift
+3. lets `/ready` report when the runtime is actually usable
+
+This is the current deployable baseline for a hosted Drift environment.
+
+## Deploy Notes
+
+Drift is not just a plain Node service. A real deploy needs:
+
+- Node 20+
+- `sclang`
+- SuperDirt
+- OSC connectivity between Drift and SuperDirt
+- sample file access
+
+For the current milestone, a deployment is only considered healthy when:
+
+- `/pulse` succeeds
+- `/ready` reports `runtimeMode: "full_runtime"`
+- a known `/morph` call succeeds
+- `/hush` succeeds
 
 ### GET /pulse
 

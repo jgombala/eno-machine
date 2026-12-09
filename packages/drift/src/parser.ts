@@ -84,7 +84,7 @@ export class MiniNotationParser {
     patterns.push(first.value);
     currentState = first.state;
 
-    while (true) {
+    for (;;) {
       currentState = this.skipWhitespace(currentState);
       if (currentState.pos >= currentState.input.length) {
         break;
@@ -123,7 +123,7 @@ export class MiniNotationParser {
     patterns.push(first.value);
     currentState = first.state;
 
-    while (true) {
+    for (;;) {
       currentState = this.skipWhitespace(currentState);
       if (currentState.pos >= currentState.input.length) {
         break;
@@ -323,9 +323,14 @@ export class MiniNotationParser {
     const patterns = elements.map((element) =>
       element.weight === 1 ? element.pattern : P.slow(element.weight, element.pattern)
     );
+    const totalWeight = elements.reduce((sum, element) => sum + element.weight, 0);
     const slowcatPattern = P.slowcat(...patterns) as Pattern<unknown> & { __slowcatLength?: number };
-    slowcatPattern.__slowcatLength = elements.reduce((sum, element) => sum + element.weight, 0);
-    return { success: true, value: slowcatPattern, state: currentState };
+    slowcatPattern.__slowcatLength = totalWeight;
+    return {
+      success: true,
+      value: totalWeight > 1 ? P.fast(totalWeight, slowcatPattern) : slowcatPattern,
+      state: currentState,
+    };
   }
 
   private parseStackGroup(state: ParseState, openChar: string, closeChar: string): ParseResult<Pattern<unknown>> {

@@ -17,10 +17,10 @@
  */
 
 import { Pattern, Span, Event } from '../types';
-import { when, fastcat, silence, late, compress, stack, rotR, pure } from './primitives';
+import { when, fastcat, silence, late, compress, stack, rotR, pure, rev } from './primitives';
 import { segment, spread, compressTo } from './transformations';
 import { filterValues } from './filters';
-import { innerJoin, patternify, overlay } from './combinators';
+import { innerJoin, patternify, overlay, append } from './combinators';
 import { squeezeJoin } from './chunking';
 import { fastGap } from './time';
 
@@ -55,7 +55,6 @@ export function brak<T>(pattern: Pattern<T>): Pattern<T> {
  * Reference: reference-tidal/tidal-core/src/Sound/Tidal/UI.hs (line 572)
  */
 export function palindrome<T>(pattern: Pattern<T>): Pattern<T> {
-  const { append, rev } = require('./primitives');
   return append(pattern, rev(pattern));
 }
 

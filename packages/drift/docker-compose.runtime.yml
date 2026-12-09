@@ -1,0 +1,28 @@
+services:
+  drift-runtime:
+    build:
+      context: ../..
+      dockerfile: packages/drift/Dockerfile
+    environment:
+      PORT: 3000
+      OSC_HOST: 127.0.0.1
+      OSC_PORT: 57120
+      OSC_CONTROL_PORT: 57130
+      DIRT_OSC_PORT: 57120
+      DIRT_CONTROL_PORT: 57130
+      LOG_LEVEL: info
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          fetch('http://127.0.0.1:3000/ready')
+            .then((res) => process.exit(res.ok ? 0 : 1))
+            .catch(() => process.exit(1))
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s

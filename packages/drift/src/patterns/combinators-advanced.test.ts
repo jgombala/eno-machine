@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { inside, outside, loopFirst, randcat, wrandcat, fit, fitPrime, squeeze, select, selectF, mono } from './combinators-advanced';
-import { sequence, pure, stack, run, fast, rev } from './primitives';
+import { sequence, pure, stack, rev } from './primitives';
 import { Span } from '../types';
 
 describe('Advanced Combinators', () => {

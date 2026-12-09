@@ -16,7 +16,7 @@ import { OSCClient } from './osc-client';
 import type { Configuration, Layer, Stack } from './schema';
 import { resolveChordToken } from './music/harmony';
 import { parseNoteToken } from './music/notes';
-import { getVoicingTemplates, renderVoicing } from './music/voicings';
+import { renderVoicing } from './music/voicings';
 import fs from 'fs';
 import util from 'node:util';
 import fxProfiles from './config/fx-profiles.json';
@@ -904,26 +904,6 @@ export class DriftEngine {
       return candidates;
     };
 
-    const buildDictCandidates = (
-      dictName: string,
-      chordSymbol: string | undefined,
-      chordNotes: number[]
-    ): number[][] | null => {
-      const dict = getVoicingTemplates(dictName, chordSymbol, chordNotes);
-      if (!dict) return null;
-      const candidates: number[][] = [];
-      const rootOverride =
-        chordNotes.length > 0 ? Math.min(...chordNotes.map((n) => Number(n))) : null;
-      const baseRoot = rootOverride !== null && Number.isFinite(rootOverride) ? rootOverride : dict.rootMidi;
-      dict.templates.forEach((template) => {
-        const base = template.map((interval) => baseRoot + interval);
-        for (let shift = -2; shift <= 2; shift += 1) {
-          candidates.push(base.map((n) => n + shift * 12));
-        }
-      });
-      return candidates.length > 0 ? candidates : null;
-    };
-
     const chordAnchor = (anchorSpec?: unknown): number => {
       if (typeof anchorSpec === 'number' && Number.isFinite(anchorSpec)) {
         return anchorSpec;
@@ -949,8 +929,6 @@ export class DriftEngine {
 
     const alignToAnchor = (candidate: number[], anchor: number, mode: string): number[] => {
       const sorted = [...candidate].sort((a, b) => a - b);
-      const top = sorted[sorted.length - 1];
-      const bottom = sorted[0];
       let best = sorted;
       let bestDistance = Number.POSITIVE_INFINITY;
       for (let shift = -4; shift <= 4; shift += 1) {
@@ -1369,6 +1347,43 @@ export class DriftEngine {
     if (this.isPannedValue(value)) {
       value = value.value;
     }
+    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      const obj = value as Record<string, unknown>;
+      if (Array.isArray(obj.chord)) {
+        const chord = obj.chord.map((entry) => Number(entry));
+        const anchor =
+          typeof obj.anchor === 'number' && Number.isFinite(obj.anchor) ? obj.anchor : undefined;
+        if (
+          obj.mode === 'root' &&
+          anchor !== undefined
+        ) {
+          const base = chord.length > 0 ? Math.min(...chord) : 0;
+          const shifted = chord.map((note) => note + anchor - base);
+          if (typeof obj.n === 'number' && Number.isFinite(obj.n)) {
+            const index = ((Math.trunc(obj.n) % shifted.length) + shifted.length) % shifted.length;
+            return shifted[index];
+          }
+          if (Array.isArray(obj.n)) {
+            return obj.n.map((entry) => {
+              const index = ((Math.trunc(Number(entry)) % shifted.length) + shifted.length) % shifted.length;
+              return shifted[index];
+            });
+          }
+          return shifted;
+        }
+        if (typeof obj.n === 'number' && Number.isFinite(obj.n)) {
+          const index = ((Math.trunc(obj.n) % chord.length) + chord.length) % chord.length;
+          return chord[index];
+        }
+        if (Array.isArray(obj.n)) {
+          return obj.n.map((entry) => {
+            const index = ((Math.trunc(Number(entry)) % chord.length) + chord.length) % chord.length;
+            return chord[index];
+          });
+        }
+        return chord;
+      }
+    }
     if (Array.isArray(value)) {
       return value.map((v) => Number(v));
     }
@@ -1431,6 +1446,13 @@ export class DriftEngine {
       params.size = params.roomsize;
       delete params.roomsize;
     }
+  }
+
+  private hasSampleNoteMap(sample: string, bank?: string): boolean {
+    if (bank && this.sampleNoteMap.has(`${bank}_${sample}`)) {
+      return true;
+    }
+    return this.sampleNoteMap.has(sample);
   }
 
   private traceOscEvent(payload: Record<string, unknown>): void {
@@ -1839,7 +1861,7 @@ export class DriftEngine {
     const isSynth = this.isSynth(resolvedInstrument);
     const bankParam = typeof baseParams.bank === 'string' ? baseParams.bank : undefined;
     const sampleMap =
-      !isSynth && resolvedInstrument && !bankParam
+      !isSynth && resolvedInstrument && this.hasSampleNoteMap(resolvedInstrument, bankParam)
         ? this.mapSampleNote.bind(this, resolvedInstrument, undefined)
         : null;
 
@@ -1863,21 +1885,24 @@ export class DriftEngine {
             }
           } else {
             const mapped = sampleMap ? sampleMap(Number(note)) : null;
-            if (!mapped) {
-              throw new Error(`Sample ${resolvedInstrument ?? 'unknown'} missing note ${Number(note)}`);
+            if (mapped) {
+              noteParams.n = mapped.index;
+              delete noteParams.note;
+              delete noteParams.freq;
+              this.traceEvent(time, resolvedInstrument, mapped.note, mapped.index, traceMeta);
+            } else {
+              noteParams.n = Number(note);
+              delete noteParams.note;
+              delete noteParams.freq;
+              this.traceEvent(time, resolvedInstrument, Number(note), Number(note), traceMeta);
             }
-            noteParams.n = mapped.index;
-            delete noteParams.note;
-            delete noteParams.freq;
-            this.traceEvent(time, resolvedInstrument, mapped.note, mapped.index, traceMeta);
-            }
+          }
           this.emitEvent(resolvedInstrument, undefined, noteParams, time);
         });
         return;
       }
 
       if (
-        (baseParams.n !== undefined && !Array.isArray(baseParams.n)) ||
         (baseParams.note !== undefined && !Array.isArray(baseParams.note)) ||
         (baseParams.midinote !== undefined && !Array.isArray(baseParams.midinote))
       ) {
@@ -1894,14 +1919,18 @@ export class DriftEngine {
             }
           } else {
             const mapped = sampleMap ? sampleMap(Number(note)) : null;
-            if (!mapped) {
-              throw new Error(`Sample ${resolvedInstrument ?? 'unknown'} missing note ${Number(note)}`);
+            if (mapped) {
+              noteParams.n = mapped.index;
+              delete noteParams.note;
+              delete noteParams.freq;
+              this.traceEvent(time, resolvedInstrument, mapped.note, mapped.index, traceMeta);
+            } else {
+              noteParams.n = Number(note);
+              delete noteParams.note;
+              delete noteParams.freq;
+              this.traceEvent(time, resolvedInstrument, Number(note), Number(note), traceMeta);
             }
-            noteParams.n = mapped.index;
-            delete noteParams.note;
-            delete noteParams.freq;
-            this.traceEvent(time, resolvedInstrument, mapped.note, mapped.index, traceMeta);
-            }
+          }
           this.emitEvent(resolvedInstrument, undefined, noteParams, time);
         });
         return;
@@ -1916,13 +1945,17 @@ export class DriftEngine {
           this.traceEvent(time, resolvedInstrument, note, null, traceMeta);
         } else {
           const mapped = sampleMap ? sampleMap(note) : null;
-          if (!mapped) {
-            throw new Error(`Sample ${resolvedInstrument ?? 'unknown'} missing note ${note}`);
+          if (mapped) {
+            noteParams.n = mapped.index;
+            delete noteParams.note;
+            delete noteParams.freq;
+            this.traceEvent(time, resolvedInstrument, mapped.note, mapped.index, traceMeta);
+          } else {
+            noteParams.n = note;
+            delete noteParams.note;
+            delete noteParams.freq;
+            this.traceEvent(time, resolvedInstrument, note, note, traceMeta);
           }
-          noteParams.n = mapped.index;
-          delete noteParams.note;
-          delete noteParams.freq;
-          this.traceEvent(time, resolvedInstrument, mapped.note, mapped.index, traceMeta);
         }
         this.emitEvent(resolvedInstrument, undefined, noteParams, time);
       });

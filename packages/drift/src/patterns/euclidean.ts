@@ -21,7 +21,7 @@
 import { Pattern, Span, Event } from '../types';
 import { fastcat, stack } from './combinators';
 import { pure, rotL } from './primitives';
-import { filterValues, mask } from './filters';
+import { mask } from './filters';
 import { segment } from './transformations';
 
 /**
@@ -240,8 +240,6 @@ export function euclidOffBool(
     return () => [];
   }
   
-  const rhythm = bjorklund(pulses, steps);
-  
   // Create euclidean boolean pattern
   const euclidPattern = euclid(pulses, steps, pure(true));
   
@@ -317,8 +315,6 @@ export function distrib<T>(
     const allPatternEvents = patterns.map(p => p(arc));
     
     // For each combination of values, apply _distrib
-    const result: Event<T>[] = [];
-    
     // Simple case: if no patterns, return original
     if (patterns.length === 0) {
       return pattern(arc);

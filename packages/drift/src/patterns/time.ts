@@ -17,7 +17,7 @@
  * (at your option) any later version.
  */
 
-import { Pattern, Span, Time, Event } from '../types';
+import { Pattern, Span, Event } from '../types';
 import { zoom, compress } from './transformations';
 import { fast, slow, late, stack, pure, rotL } from './primitives';
 import { squeezeJoin } from './chunking';

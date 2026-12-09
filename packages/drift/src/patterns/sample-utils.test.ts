@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { pick, samples, samplesPrime } from './sample-utils';
-import { pure, sequence } from './primitives';
+import { sequence } from './primitives';
 import { Span } from '../types';
 
 describe('Sample Utility Functions', () => {

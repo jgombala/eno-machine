@@ -125,7 +125,7 @@ export function wholeOrPart<T>(event: Event<T>): Span {
  * 
  * Note: We don't have Context in Drift yet, so this is a placeholder
  */
-export function combineContexts(contexts: any[]): any {
+export function combineContexts(_contexts: any[]): any {
   // For now, return empty object since we don't have Context infrastructure
   return {};
 }

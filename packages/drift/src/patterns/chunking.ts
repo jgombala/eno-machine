@@ -17,7 +17,7 @@
  */
 
 import { Pattern, Event, Span } from '../types';
-import { pure, silence, repeatCycles, sequence, early, late } from './primitives';
+import { silence, repeatCycles, sequence, early, late } from './primitives';
 import { innerJoin, slowcat } from './combinators';
 import { focusArc, wholeOrPart, subMaybeArc, subArc } from './arc-helpers';
 
@@ -291,7 +291,6 @@ export function squeezeJoin<T>(patternOfPatterns: Pattern<Pattern<T>>): Pattern<
     const result: Event<T>[] = [];
     
     for (const outerEvent of outerEvents) {
-      const oContext = {}; // outerEvent.context (we don't have context yet)
       const oWhole = outerEvent.whole;
       const oPart = outerEvent.part;
       const innerPattern = outerEvent.value;
@@ -304,7 +303,6 @@ export function squeezeJoin<T>(patternOfPatterns: Pattern<Pattern<T>>): Pattern<
       
       // munge each inner event
       for (const innerEvent of innerEvents) {
-        const iContext = {}; // innerEvent.context
         const iWhole = innerEvent.whole;
         const iPart = innerEvent.part;
         const v = innerEvent.value;

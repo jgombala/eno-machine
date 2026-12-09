@@ -151,9 +151,7 @@ _docs/
 # Editor tooling
 .windsurf/
 
-# Local agent config
-AGENTS.md
-
 .cabal/
 .vite/
 .gstack/
+.data/

@@ -1,5 +1,11 @@
-## Design System
-Always read DESIGN.md before making any visual or UI decisions.
-All font choices, colors, spacing, and aesthetic direction are defined there.
-Do not deviate without explicit user approval.
-In QA mode, flag any code that doesn't match DESIGN.md.
+## Workflow
+
+`AGENTS.md` is the canonical repository workflow contract.
+
+Claude-family agents working in this repo should follow `AGENTS.md` for SDLC behavior, validation gates, planning rules, and gstack usage.
+
+## Design
+
+`DESIGN.md` is the canonical source for visual and UI decisions.
+
+Always read `DESIGN.md` before making visual changes, and flag UI that does not match it during QA.

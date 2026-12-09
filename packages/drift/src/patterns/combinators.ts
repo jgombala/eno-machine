@@ -63,9 +63,6 @@ export function fastcat<T>(...patterns: Pattern<T>[]): Pattern<T> {
     const n = patterns.length;
     const stepSize = 1 / n;
     
-    // Helper to get cycle number
-    const sam = (t: number) => Math.floor(t);
-    
     // Find all cycles that overlap with the query arc
     // Match Haskell: [floor s .. ceiling e - 1]
     const firstCycle = Math.floor(arc.begin);
@@ -175,7 +172,7 @@ export function slowcat<T>(...patterns: Pattern<T>[]): Pattern<T> {
 /**
  * Cat - alias for fastcat (common TidalCycles usage)
  */
-export const cat = slowcat;
+export const cat = fastcat;
 
 /**
  * Append - concatenate two patterns sequentially

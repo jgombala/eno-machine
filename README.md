@@ -5,12 +5,78 @@ Eno Machine is a research and engineering project for **agentic, generative musi
 Copyright (c) 2026 Jeff Gombala. All rights reserved.
 
 ## What’s in this repo
-- `packages/drift` — Drift engine (GPL‑3.0): JSON/HTTP microservice that schedules patterns and emits OSC to SuperDirt.
+
+- `packages/drift` — Drift runtime engine (GPL‑3.0): JSON/HTTP microservice that schedules patterns and emits OSC to SuperDirt.
+- `packages/oblique-api` — persisted API for the current creator-facing Oblique demo.
+- `packages/oblique-contracts` — shared Zod contracts used by the Oblique API and web client.
+- `packages/oblique-web` — static SPA for the room-based Oblique experience.
+- `packages/oblique` — placeholder package only; no new runtime code should go here.
 
 ## Architecture (high level)
 ```
-Oblique (composer) → Drift (scheduler) → DSP engine (SuperDirt) → Audio → Streaming
+Oblique Web → Oblique API → Drift → SuperDirt → Audio / Streaming
 ```
+
+## Current Milestone
+
+The active milestone is a **staging-ready creator-controlled room demo**:
+
+- creators can enter a saved creator preview session
+- browse and create seeded rooms
+- evolve a room without live-coding
+- send room messages
+- generate share links
+- allow lightweight audience suggestions without surrendering control
+
+The Oblique side is persisted with libSQL. The Drift side now exposes runtime readiness and has a containerized runtime entrypoint for staging-style boot.
+
+## Local Development
+
+Install dependencies:
+
+```bash
+npm ci
+```
+
+Run the Oblique preview:
+
+```bash
+npm run dev:oblique:api
+npm run dev:oblique:web
+```
+
+Defaults:
+
+- web: `http://localhost:4173`
+- api: `http://localhost:3001`
+- persistence: `file:.data/oblique-preview.db`
+- provider: `seeded`
+
+If you want the Oblique demo to call Drift, run the Drift stack separately and set `DRIFT_API_BASE` for the API process.
+
+Run Drift locally:
+
+```bash
+npm run dev:stack -w @eno-machine/drift
+```
+
+That requires `sclang` and SuperDirt locally.
+
+## Validation
+
+Repo-wide commands:
+
+```bash
+npm run build
+npm run test
+npm run lint
+```
+
+Current state:
+
+- `npm run build` is green
+- Oblique package lint and tests are green
+- Drift still has existing lint and test debt, so staged CI reports Drift quality separately while enforcing build and Oblique quality gates now
 
 ## Licensing & attribution
 - **Repository license split:** All code is proprietary **except** `packages/drift`, which is GPL‑3.0.
@@ -24,7 +90,12 @@ Oblique (composer) → Drift (scheduler) → DSP engine (SuperDirt) → Audio �
 - **Strudel** — https://codeberg.org/uzu/strudel
 
 ## Development
-See `packages/drift/README.md` for Drift usage, API endpoints, and local setup.
+
+See:
+
+- [packages/drift/README.md](packages/drift/README.md)
+- [packages/oblique-api/README.md](packages/oblique-api/README.md)
+- [packages/oblique-web/README.md](packages/oblique-web/README.md)
 
 ---
 

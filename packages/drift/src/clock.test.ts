@@ -51,7 +51,7 @@ describe('Clock', () => {
     clock.start(callback);
     vi.advanceTimersByTime(100);
     
-    const [now, lookaheadValue] = callback.mock.calls[0];
+    const [, lookaheadValue] = callback.mock.calls[0];
     expect(lookaheadValue).toBe(lookahead);
   });
 

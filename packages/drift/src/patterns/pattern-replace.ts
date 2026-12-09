@@ -16,7 +16,7 @@
  * (at your option) any later version.
  */
 
-import { Pattern, Event, Span, Time } from '../types';
+import { Pattern, Span, Time } from '../types';
 import { stack } from './combinators';
 import { pure, slow, fast, rotR } from './primitives';
 import { densityGap } from './time';

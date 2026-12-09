@@ -25,6 +25,14 @@ export interface ServerConfig {
   cps: number;
 }
 
+type RuntimeReadiness = {
+  api: 'ready' | 'not_ready';
+  superdirt: 'ready' | 'not_ready';
+  osc: 'ready' | 'not_ready';
+  samples: 'ready' | 'not_ready';
+  runtimeMode: 'api_only' | 'full_runtime';
+};
+
 /**
  * HTTP API server for Drift
  */
@@ -53,9 +61,24 @@ export class DriftServer {
   private setupRoutes(): void {
     this.app.use(express.json());
 
+    this.app.get('/ready', async (_req: Request, res: Response) => {
+      const readiness = await this.getRuntimeReadiness();
+      res.status(readiness.runtimeMode === 'full_runtime' ? 200 : 503).json(readiness);
+    });
+
     // POST /morph - Load new configuration
     this.app.post('/morph', async (req: Request, res: Response) => {
       try {
+        const readiness = await this.getRuntimeReadiness();
+        if (readiness.runtimeMode !== 'full_runtime') {
+          res.status(503).json({
+            status: 'error',
+            message: 'Drift runtime is not ready to accept morph requests',
+            readiness,
+          });
+          return;
+        }
+
         // Validate request body
         const config = ConfigurationSchema.parse(req.body);
 
@@ -100,7 +123,7 @@ export class DriftServer {
     });
 
     // POST /hush - Stop all patterns
-    this.app.post('/hush', (_req: Request, res: Response) => {
+    this.app.post('/hush', async (_req: Request, res: Response) => {
       const cps = this.currentConfig?.meta.cps ?? this.config.cps;
       const config: Configuration = {
         meta: { version: '1.0', title: 'Hush', cps },
@@ -108,6 +131,16 @@ export class DriftServer {
       };
 
       try {
+        const readiness = await this.getRuntimeReadiness();
+        if (readiness.runtimeMode !== 'full_runtime') {
+          res.status(503).json({
+            status: 'error',
+            message: 'Drift runtime is not ready to hush active patterns',
+            readiness,
+          });
+          return;
+        }
+
         this.clock.setCps(cps);
         if (config.meta.resetCycle) {
           this.clock.reset();
@@ -327,6 +360,36 @@ export class DriftServer {
     });
 
     this.refreshSynthDefs(0);
+  }
+
+  private cachedApiOnlyReadiness(): RuntimeReadiness {
+    return {
+      api: 'ready',
+      superdirt: 'not_ready',
+      osc: 'not_ready',
+      samples: 'not_ready',
+      runtimeMode: 'api_only',
+    };
+  }
+
+  private async getRuntimeReadiness(): Promise<RuntimeReadiness> {
+    try {
+      const synthReply = await this.oscClient.request('/dirt/synths', [], 1000);
+      const sampleReply = await this.oscClient.request('/dirt/samples', [], 1000);
+      const synths = synthReply.slice(1).filter((entry) => typeof entry === 'string');
+      const samples = sampleReply.slice(1).filter((entry) => typeof entry === 'string');
+
+      return {
+        api: 'ready',
+        superdirt: synths.length > 0 ? 'ready' : 'not_ready',
+        osc: 'ready',
+        samples: samples.length > 0 ? 'ready' : 'not_ready',
+        runtimeMode: synths.length > 0 && samples.length > 0 ? 'full_runtime' : 'api_only',
+      };
+    } catch (error) {
+      this.logger.warn({ error }, 'Runtime readiness probe failed');
+      return this.cachedApiOnlyReadiness();
+    }
   }
 
   private async fetchSampleBanks(): Promise<string[]> {

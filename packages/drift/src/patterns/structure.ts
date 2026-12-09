@@ -16,9 +16,8 @@
  * (at your option) any later version.
  */
 
-import { Pattern, Event, Span, Time } from '../types';
-import { fastFromList, segment, unwrap, choose, pure, slow, rotR, inside } from './primitives';
-import { patternify } from './combinators';
+import { Pattern, Event, Span } from '../types';
+import { fastFromList, segment, unwrap, choose, slow, rotR, inside } from './primitives';
 
 /**
  * Permstep - step through permutations of a list

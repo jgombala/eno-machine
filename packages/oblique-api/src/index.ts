@@ -1,34 +1,88 @@
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import {
+  ActivateCreatorAccessInputSchema,
+  ActivateCreatorAccessResponseSchema,
   CreateRoomInputSchema,
+  CreateSuggestionInputSchema,
+  CurrentSessionResponseSchema,
+  DemoLoginResponseSchema,
   EvolveRoomInputSchema,
   InviteRoomInputSchema,
-  RoomDetailSchema,
-  RoomSummarySchema,
+  RoomDetailResponseSchema,
+  RoomInviteResponseSchema,
+  RoomListResponseSchema,
   SendRoomMessageInputSchema,
+  SetParticipationModeInputSchema,
+  VerifyRegistrationCodeInputSchema,
+  VerifyRegistrationCodeResponseSchema,
   type CreateRoomInput,
   type RoomDetail,
-  type RoomSummary,
-  type SendRoomMessageInput,
 } from '@eno-machine/oblique-contracts';
+import { ObliqAuth } from './auth.js';
+import { DriftBridge } from './drift-client.js';
 import { getRoomSceneProvider } from './providers/index.js';
+import { ConflictError, ForbiddenError, NotFoundError, ObliqueStore } from './store.js';
 
 const app = express();
-app.use((_req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  next();
-});
-app.options('*', (_req, res) => {
-  res.sendStatus(204);
-});
-app.use(express.json());
 
 const PORT = Number(process.env.PORT ?? 3001);
-const roomSceneProvider = getRoomSceneProvider(process.env.ROOM_SCENE_PROVIDER);
+const DATABASE_URL = process.env.DATABASE_URL ?? 'file:.data/oblique-preview.db';
+const APP_BASE_URL = process.env.APP_BASE_URL ?? 'http://localhost:4173';
+const ROOM_SCENE_PROVIDER = process.env.ROOM_SCENE_PROVIDER ?? 'seeded';
+const driftBridge = new DriftBridge(process.env.DRIFT_API_BASE ?? null);
+const roomSceneProvider = getRoomSceneProvider(ROOM_SCENE_PROVIDER);
 const seededRoomSceneProvider = getRoomSceneProvider('seeded');
+const store = new ObliqueStore(DATABASE_URL, process.env.TURSO_AUTH_TOKEN);
+const auth = new ObliqAuth();
+const bodyLimit = process.env.OBLIQUE_BODY_LIMIT ?? '16kb';
+
+const requestCounts = new Map<string, { count: number; resetAt: number }>();
+
+const allowedOrigins = new Set(
+  [APP_BASE_URL, 'http://localhost:4173', 'http://127.0.0.1:4173', 'http://localhost:3000']
+    .filter(Boolean)
+    .map((value) => value.replace(/\/$/, '')),
+);
+
 const now = () => new Date().toISOString();
+
+const parseOrigin = (origin: string | undefined) => origin?.replace(/\/$/, '') ?? '';
+
+const sceneVariantFor = (room: RoomDetail) => {
+  const variants = ['mist-thickened', 'canopy-opened', 'water-brightened', 'airlock-hushed', 'lamplight-deepened', 'dust-shifted'];
+  return variants[(room.promptHistory.length + room.suggestions.length) % variants.length];
+};
+
+const apiError = (res: Response, status: number, error: string, details?: unknown) =>
+  res.status(status).json({ error, details });
+
+const rateLimit = (key: string, limit: number, windowMs: number) => {
+  const bucket = requestCounts.get(key);
+  const currentTime = Date.now();
+  if (!bucket || bucket.resetAt < currentTime) {
+    requestCounts.set(key, { count: 1, resetAt: currentTime + windowMs });
+    return false;
+  }
+  if (bucket.count >= limit) {
+    return true;
+  }
+  bucket.count += 1;
+  requestCounts.set(key, bucket);
+  return false;
+};
+
+const inviteTokenFrom = (req: Request) => {
+  const headerValue = req.headers['x-oblique-invite'];
+  return typeof headerValue === 'string' && headerValue ? headerValue : null;
+};
+
+const appendSystemMessage = async (roomId: string, text: string) => {
+  await store.addMessage(roomId, {
+    author: 'system',
+    kind: 'system',
+    text,
+  });
+};
 
 const generateScene = async (input: { roomName: string; scenePrompt: string; musicPrompt: string }) => {
   try {
@@ -42,446 +96,397 @@ const generateScene = async (input: { roomName: string; scenePrompt: string; mus
   }
 };
 
-type DemoUser = {
-  id: string;
-  name: string;
-  initials: string;
-};
-
-const demoUser: DemoUser = {
-  id: 'user-jeff',
-  name: 'Jeff',
-  initials: 'JG',
-};
-
-const makeRoomSummary = (summary: RoomSummary): RoomSummary => RoomSummarySchema.parse(summary);
-const makeRoomDetail = (detail: RoomDetail): RoomDetail => RoomDetailSchema.parse(detail);
-
-const rooms = new Map<string, RoomDetail>(
-  [
-    makeRoomDetail({
-      summary: makeRoomSummary({
-        id: 'room-moss-creek',
-        name: 'Moss Creek',
-        slug: 'moss-creek',
-        privacy: 'invite_only',
-        status: 'live',
-        mood: 'lush, misted, patient',
-        scenePrompt: 'A mossy forest chamber with a bubbling creek and low drifting mist.',
-        musicPrompt: 'Ambient with evolving drones, soft water texture, distant birds.',
-        accentColor: '#7FCB8E',
-        heroImageUrl: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1600&q=80',
-        presenceCount: 3,
-        isStreaming: true,
-      }),
-      hud: {
-        intensity: 62,
-        driftStatus: 'ready',
-        transportState: 'playing',
-        lastMorphAt: now(),
-        cps: 0.84,
-        sceneVariant: 'mist-thickened',
-      },
-      promptHistory: [
-        {
-          id: 'prompt-mc-1',
-          kind: 'combined',
-          prompt: 'Create a lush forest with a bubbling creek. The opening should be ambient with evolving drones.',
-          createdAt: now(),
-          author: 'Jeff',
-        },
-      ],
-      messages: [
-        {
-          id: 'msg-mc-1',
-          author: 'AL',
-          kind: 'collaborator',
-          text: 'Keep the creek bright and let the pads breathe longer.',
-          createdAt: now(),
-        },
-        {
-          id: 'msg-mc-2',
-          author: 'chat@twitch',
-          kind: 'audience',
-          text: 'more birds at distance',
-          createdAt: now(),
-        },
-      ],
-      participants: [
-        { id: 'user-jeff', name: 'Jeff', initials: 'JG', role: 'host' },
-        { id: 'user-alex', name: 'Alex', initials: 'AL', role: 'collaborator' },
-        { id: 'user-mika', name: 'Mika', initials: 'MK', role: 'audience' },
-      ],
-      sceneState: {
-        backdropImageUrl: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1600&q=80',
-        backdropPrompt: 'Mossy forest chamber with creek mist and cinematic green light.',
-        animationMode: 'haze',
-        accentColor: '#7FCB8E',
-        provider: 'seeded',
-      },
-      musicState: {
-        statusLine: 'Creek shimmer over low drones',
-        currentPrompt: 'Let faint choral textures emerge near dusk.',
-        cps: 0.84,
-        intensityLabel: 'patient',
-      },
-      streamTargets: [
-        { id: 'stream-mc-yt', platform: 'youtube', status: 'armed', label: 'YouTube relay' },
-      ],
-    }),
-    makeRoomDetail({
-      summary: makeRoomSummary({
-        id: 'room-station-zero',
-        name: 'Station Zero',
-        slug: 'station-zero',
-        privacy: 'private',
-        status: 'live',
-        mood: 'cold, empty, orbital',
-        scenePrompt: 'An empty space station chamber with sharp cold light and long metallic halls.',
-        musicPrompt: 'Sparse metallic echoes, sub-bass air, isolated pulses.',
-        accentColor: '#84C7FF',
-        heroImageUrl: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1600&q=80',
-        presenceCount: 2,
-        isStreaming: false,
-      }),
-      hud: {
-        intensity: 38,
-        driftStatus: 'ready',
-        transportState: 'playing',
-        lastMorphAt: now(),
-        cps: 0.67,
-        sceneVariant: 'blue-vacuum',
-      },
-      promptHistory: [
-        {
-          id: 'prompt-sz-1',
-          kind: 'combined',
-          prompt: 'A space station that is cold and empty. The music should evoke this feeling.',
-          createdAt: now(),
-          author: 'Jeff',
-        },
-      ],
-      messages: [
-        {
-          id: 'msg-sz-1',
-          author: 'system',
-          kind: 'system',
-          text: 'Room opened in private mode.',
-          createdAt: now(),
-        },
-      ],
-      participants: [
-        { id: 'user-jeff', name: 'Jeff', initials: 'JG', role: 'host' },
-        { id: 'user-rin', name: 'Rin', initials: 'RN', role: 'collaborator' },
-      ],
-      sceneState: {
-        backdropImageUrl: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1600&q=80',
-        backdropPrompt: 'Cold orbital station, sparse light, empty metal volume.',
-        animationMode: 'shimmer',
-        accentColor: '#84C7FF',
-        provider: 'seeded',
-      },
-      musicState: {
-        statusLine: 'Sparse metal echoes and air pressure hum',
-        currentPrompt: 'Let the emptiness dominate. No melodic reassurance.',
-        cps: 0.67,
-        intensityLabel: 'thin',
-      },
-      streamTargets: [{ id: 'stream-sz-none', platform: 'none', status: 'idle', label: 'No stream target' }],
-    }),
-    makeRoomDetail({
-      summary: makeRoomSummary({
-        id: 'room-red-desert-relay',
-        name: 'Red Desert Relay',
-        slug: 'red-desert-relay',
-        privacy: 'public',
-        status: 'scheduled',
-        mood: 'dry, radio-lit, dusk',
-        scenePrompt: 'A red desert relay station at dusk with broken antennas and dusty horizon light.',
-        musicPrompt: 'Dry percussion, broken radio pulses, nocturnal tension.',
-        accentColor: '#FF7A5C',
-        heroImageUrl: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1600&q=80',
-        presenceCount: 1,
-        isStreaming: true,
-      }),
-      hud: {
-        intensity: 54,
-        driftStatus: 'idle',
-        transportState: 'paused',
-        lastMorphAt: now(),
-        cps: 0.91,
-        sceneVariant: 'sunfall',
-      },
-      promptHistory: [
-        {
-          id: 'prompt-rd-1',
-          kind: 'combined',
-          prompt: 'A red desert relay station with dry wind, dusk light, and broken transmissions.',
-          createdAt: now(),
-          author: 'Jeff',
-        },
-      ],
-      messages: [
-        {
-          id: 'msg-rd-1',
-          author: 'system',
-          kind: 'system',
-          text: 'Scheduled room queued for public launch at 21:00.',
-          createdAt: now(),
-        },
-      ],
-      participants: [{ id: 'user-jeff', name: 'Jeff', initials: 'JG', role: 'host' }],
-      sceneState: {
-        backdropImageUrl: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1600&q=80',
-        backdropPrompt: 'Red relay station at dusk, dusty light, signal towers, severe horizon.',
-        animationMode: 'parallax',
-        accentColor: '#FF7A5C',
-        provider: 'seeded',
-      },
-      musicState: {
-        statusLine: 'Dry relay clicks under dusk percussion',
-        currentPrompt: 'Keep the horizon tense and the radio textures brittle.',
-        cps: 0.91,
-        intensityLabel: 'restless',
-      },
-      streamTargets: [{ id: 'stream-rd-tw', platform: 'twitch', status: 'armed', label: 'Twitch launch queued' }],
-    }),
-  ].map((room) => [room.summary.id, room]),
-);
-
-const listRoomSummaries = () => Array.from(rooms.values()).map((room) => room.summary);
-
-const appendSystemMessage = (room: RoomDetail, text: string) => {
-  room.messages.push({
-    id: `msg-${room.summary.slug}-${room.messages.length + 1}`,
-    author: 'system',
-    kind: 'system',
-    text,
-    createdAt: now(),
+const roomResponse = async (req: Request, room: RoomDetail) => {
+  const authContext = await auth.authContextFrom(req, store);
+  const viewer = await store.resolveViewer({
+    room,
+    creator: authContext?.creator ?? null,
+    inviteToken: inviteTokenFrom(req),
   });
+
+  return RoomDetailResponseSchema.parse({ room, viewer });
 };
 
-const roomSceneVariants = (room: RoomDetail) => {
-  const text = `${room.summary.name} ${room.summary.scenePrompt} ${room.summary.musicPrompt}`.toLowerCase();
-
-  if (text.includes('forest') || text.includes('creek') || text.includes('moss')) {
-    return ['mist-thickened', 'canopy-opened', 'water-brightened', 'fern-shadowed', 'dusk-settled'];
+const handleError = (res: Response, error: unknown) => {
+  if (error instanceof ForbiddenError) {
+    return apiError(res, 403, error.message);
   }
-
-  if (text.includes('station') || text.includes('space') || text.includes('orbital')) {
-    return ['blue-vacuum', 'hull-resonant', 'corridor-cooled', 'signal-faded', 'airlock-hushed'];
+  if (error instanceof NotFoundError) {
+    return apiError(res, 404, error.message);
   }
-
-  if (text.includes('desert') || text.includes('dust') || text.includes('relay')) {
-    return ['sunfall', 'dust-shifted', 'antenna-lit', 'heat-softened', 'radio-brittle'];
+  if (error instanceof ConflictError) {
+    return apiError(res, 409, error.message);
   }
-
-  if (text.includes('coffee') || text.includes('cafe') || text.includes('living room')) {
-    return ['lamplight-deepened', 'window-rain-brightened', 'booth-softened', 'espresso-warmed', 'midnight-hushed'];
-  }
-
-  return ['threshold-opened', 'light-shifted', 'mood-deepened', 'shadow-softened', 'air-stirred'];
+  console.error(error);
+  return apiError(res, 500, error instanceof Error ? error.message : 'Internal server error');
 };
 
-const randomSceneVariant = (room: RoomDetail) => {
-  const variants = roomSceneVariants(room);
-  return variants[(room.promptHistory.length + room.messages.length) % variants.length];
-};
-
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'oblique-api' });
-});
-
-app.post('/auth/demo-login', (_req, res) => {
-  res.json({
-    user: demoUser,
-    token: 'demo-token',
-  });
-});
-
-app.get('/rooms', (_req, res) => {
-  res.json({ rooms: listRoomSummaries() });
-});
-
-app.post('/rooms', async (req, res) => {
-  const parsed = CreateRoomInputSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.flatten() });
-  }
-
-  const input: CreateRoomInput = parsed.data;
-  const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-  const id = `room-${slug || 'untitled'}`;
-  const createdAt = now();
+const updateRoomScene = async (room: RoomDetail, prompt: string) => {
   const scene = await generateScene({
-    roomName: input.name,
-    scenePrompt: input.scenePrompt,
-    musicPrompt: input.musicPrompt,
+    roomName: room.summary.name,
+    scenePrompt: prompt,
+    musicPrompt: room.summary.musicPrompt,
   });
+  room.sceneState.backdropPrompt = scene.backdropPrompt;
+  room.sceneState.backdropImageUrl = scene.backdropImageUrl;
+  room.sceneState.animationMode = scene.animationMode;
+  room.sceneState.accentColor = scene.accentColor;
+  room.sceneState.provider = scene.provider;
+  room.summary.heroImageUrl = scene.backdropImageUrl;
+  room.summary.accentColor = scene.accentColor;
+};
 
-  const room = makeRoomDetail({
-    summary: makeRoomSummary({
-      id,
-      name: input.name,
-      slug: slug || 'untitled-room',
-      privacy: input.privacy,
-      status: 'draft',
-      mood: 'new, unformed, waiting',
-      scenePrompt: input.scenePrompt,
-      musicPrompt: input.musicPrompt,
-      accentColor: scene.accentColor,
-      heroImageUrl: scene.backdropImageUrl,
-      presenceCount: 1,
-      isStreaming: false,
-    }),
-    hud: {
-      intensity: 48,
-      driftStatus: 'idle',
-      transportState: 'paused',
-      lastMorphAt: createdAt,
-      cps: 0.8,
-      sceneVariant: 'blank-threshold',
-    },
-    promptHistory: [
-      {
-        id: `prompt-${slug}-1`,
-        kind: 'combined',
-        prompt: `${input.scenePrompt} ${input.musicPrompt}`,
-        createdAt,
-        author: demoUser.name,
-      },
-    ],
-    messages: [],
-    participants: [{ id: demoUser.id, name: demoUser.name, initials: demoUser.initials, role: 'host' }],
-    sceneState: {
-      backdropImageUrl: scene.backdropImageUrl,
-      backdropPrompt: scene.backdropPrompt,
-      animationMode: scene.animationMode,
-      accentColor: scene.accentColor,
-      provider: scene.provider,
-    },
-    musicState: {
-      statusLine: 'Room initialized and awaiting first evolution',
-      currentPrompt: input.musicPrompt,
-      cps: 0.8,
-      intensityLabel: 'forming',
-    },
-    streamTargets: [{ id: `stream-${slug}-none`, platform: 'none', status: 'idle', label: 'No stream target' }],
-  });
-
-  appendSystemMessage(room, 'Room created in demo mode.');
-  rooms.set(room.summary.id, room);
-
-  return res.status(201).json({ room });
-});
-
-app.get('/rooms/:roomId', (req, res) => {
-  const room = rooms.get(req.params.roomId);
-  if (!room) {
-    return res.status(404).json({ error: 'Room not found' });
-  }
-
-  return res.json({ room });
-});
-
-app.post('/rooms/:roomId/evolve', async (req, res) => {
-  const room = rooms.get(req.params.roomId);
-  if (!room) {
-    return res.status(404).json({ error: 'Room not found' });
-  }
-
-  const parsed = EvolveRoomInputSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.flatten() });
-  }
-
+const evolveRoom = async (roomId: string, prompt: string, actorName: string) => {
+  const record = await store.getRoomById(roomId);
+  const room = record.room;
   const createdAt = now();
+
   room.promptHistory.push({
     id: `prompt-${room.summary.slug}-${room.promptHistory.length + 1}`,
     kind: 'combined',
-    prompt: parsed.data.prompt,
+    prompt,
     createdAt,
-    author: demoUser.name,
+    author: actorName,
   });
   room.hud.driftStatus = 'morphing';
   room.hud.lastMorphAt = createdAt;
-  room.hud.sceneVariant = randomSceneVariant(room);
+  room.hud.sceneVariant = sceneVariantFor(room);
   room.hud.intensity = Math.min(100, room.hud.intensity + 6);
+  room.summary.status = 'live';
   room.summary.mood = 'evolving, responsive, live';
-  room.musicState.currentPrompt = parsed.data.prompt;
-  room.musicState.statusLine = `Evolving from prompt: ${parsed.data.prompt}`;
+  room.musicState.currentPrompt = prompt;
+  room.musicState.statusLine = `Evolving from prompt: ${prompt}`;
   room.musicState.intensityLabel = room.hud.intensity > 65 ? 'blooming' : 'responsive';
-  const evolvedScene = await generateScene({
-    roomName: room.summary.name,
-    scenePrompt: parsed.data.prompt,
-    musicPrompt: room.summary.musicPrompt,
-  });
-  room.sceneState.backdropPrompt = evolvedScene.backdropPrompt;
-  room.sceneState.backdropImageUrl = evolvedScene.backdropImageUrl;
-  room.sceneState.animationMode = evolvedScene.animationMode;
-  room.sceneState.accentColor = evolvedScene.accentColor;
-  room.sceneState.provider = evolvedScene.provider;
-  room.summary.heroImageUrl = evolvedScene.backdropImageUrl;
-  room.summary.accentColor = evolvedScene.accentColor;
-  appendSystemMessage(room, `Evolution accepted: ${parsed.data.prompt}`);
 
-  return res.json({
-    room,
-    event: {
-      kind: 'room_evolved',
-      roomId: room.summary.id,
-      acceptedAt: createdAt,
-    },
+  await updateRoomScene(room, prompt);
+
+  const driftResult = await driftBridge.evolve(room.summary.name, prompt);
+  room.hud.driftStatus = driftResult.status === 'accepted' ? 'ready' : driftResult.status === 'degraded' ? 'degraded' : 'idle';
+  room.driftState.status = room.hud.driftStatus;
+  room.driftState.runtimeMode = driftResult.runtimeMode;
+  room.driftState.lastOutcome =
+    driftResult.status === 'accepted' ? 'accepted' : driftResult.status === 'disabled' ? 'none' : driftResult.status === 'failed' ? 'failed' : 'degraded';
+  room.driftState.lastEvent = driftResult.message;
+
+  await store.replaceRoom(roomId, room, record.revision);
+  await appendSystemMessage(roomId, `Evolution accepted: ${prompt}`);
+  await store.appendEvent(roomId, 'room_evolved', actorName, driftResult.message, {
+    prompt,
+    runtimeMode: driftResult.runtimeMode,
+    status: driftResult.status,
   });
+
+  return store.hydrateRoom(await store.getRoomById(roomId));
+};
+
+app.use((req, res, next) => {
+  const origin = parseOrigin(req.headers.origin);
+  if (!origin || allowedOrigins.has(origin)) {
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Oblique-Invite');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    return next();
+  }
+  return apiError(res, 403, 'Origin is not allowed.');
 });
 
-app.post('/rooms/:roomId/messages', (req, res) => {
-  const room = rooms.get(req.params.roomId);
-  if (!room) {
-    return res.status(404).json({ error: 'Room not found' });
-  }
-
-  const parsed = SendRoomMessageInputSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.flatten() });
-  }
-
-  const input: SendRoomMessageInput = parsed.data;
-  const message = {
-    id: `msg-${room.summary.slug}-${room.messages.length + 1}`,
-    author: input.author,
-    kind: input.kind,
-    text: input.text,
-    createdAt: now(),
-  };
-
-  room.messages.push(message);
-  return res.status(201).json({ message });
+app.options('*', (_req, res) => {
+  res.sendStatus(204);
 });
 
-app.post('/rooms/:roomId/invite', (req, res) => {
-  const room = rooms.get(req.params.roomId);
-  if (!room) {
-    return res.status(404).json({ error: 'Room not found' });
-  }
+app.use(express.json({ limit: bodyLimit }));
 
-  const parsed = InviteRoomInputSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.flatten() });
-  }
-
-  const inviteId = `invite-${room.summary.slug}-${room.participants.length + 1}`;
-  appendSystemMessage(room, `${parsed.data.invitedBy} invited ${parsed.data.inviteeLabel}.`);
-
-  return res.status(201).json({
-    invite: {
-      id: inviteId,
-      roomId: room.summary.id,
-      inviteUrl: `https://demo.oblique.local/rooms/${room.summary.slug}?invite=${inviteId}`,
-    },
+app.get('/health', (_req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'oblique-api',
+    provider: roomSceneProvider.name,
+    driftBridge: driftBridge.enabled() ? 'configured' : 'disabled',
+    auth: auth.enabled() ? 'cognito_configured' : 'preview_only',
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`oblique-api listening on http://localhost:${PORT} using ${roomSceneProvider.name} scene provider`);
+app.post('/auth/demo-login', (_req, res) => {
+  const preview = auth.previewContext();
+  res.json(
+    DemoLoginResponseSchema.parse({
+      user: preview.creator,
+      session: preview.session,
+    }),
+  );
+});
+
+app.get('/auth/session', async (req, res) => {
+  try {
+    const context = await auth.authContextFrom(req, store);
+    if (!context) {
+      return apiError(res, 401, 'No active creator session.');
+    }
+    return res.json(CurrentSessionResponseSchema.parse(context));
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.post('/auth/registration-codes/verify', async (req, res) => {
+  try {
+    const parsed = VerifyRegistrationCodeInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return apiError(res, 400, 'Invalid registration code payload', parsed.error.flatten());
+    }
+    const match = await store.verifyCreatorRegistrationCode(parsed.data.code);
+    return res.json(
+      VerifyRegistrationCodeResponseSchema.parse({
+        valid: Boolean(match),
+        label: match?.label ?? null,
+      }),
+    );
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.post('/auth/creator/activate', async (req, res) => {
+  try {
+    const parsed = ActivateCreatorAccessInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return apiError(res, 400, 'Invalid activation payload', parsed.error.flatten());
+    }
+    const identity = await auth.activationIdentityFrom(req);
+    const activated = await store.activateCreatorAccess({
+      code: parsed.data.code,
+      subject: identity.subject,
+      email: identity.email,
+      name: identity.name,
+      authProvider: identity.authProvider,
+    });
+    return res.json(
+      ActivateCreatorAccessResponseSchema.parse({
+        user: activated.user,
+        session: {
+          token: req.headers.authorization?.slice('Bearer '.length) ?? '',
+          role: 'creator',
+          authMode: 'cognito',
+          label: 'Creator access',
+          issuedAt: now(),
+          expiresAt: null,
+        },
+        registrationCode: activated.code,
+      }),
+    );
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.get('/room-starters', async (_req, res) => {
+  res.json({ starters: await store.listStarters() });
+});
+
+app.get('/rooms', async (req, res) => {
+  try {
+    const authContext = await auth.authContextFrom(req, store);
+    const viewer = authContext
+      ? {
+          mode: 'creator' as const,
+          actorId: authContext.creator.id,
+          actorName: authContext.creator.name,
+          canEvolve: true,
+          canManageParticipation: true,
+          canInvite: true,
+          canSuggest: false,
+          inviteId: null,
+          inviteLabel: null,
+        }
+      : null;
+    res.json(
+      RoomListResponseSchema.parse({
+        rooms: await store.listRoomSummaries(viewer),
+        starters: await store.listStarters(),
+      }),
+    );
+  } catch (error) {
+    handleError(res, error);
+  }
+});
+
+app.post('/rooms', async (req, res) => {
+  try {
+    const creator = await auth.requireCreator(req, store);
+    const parsed = CreateRoomInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return apiError(res, 400, 'Invalid room payload', parsed.error.flatten());
+    }
+
+    const input: CreateRoomInput = parsed.data;
+    const room = await store.createRoom(input, {
+      id: creator.creator.id,
+      name: creator.creator.name,
+      initials: creator.creator.initials,
+    });
+    const sceneRoom = await evolveRoom(room.summary.id, `${input.scenePrompt} ${input.musicPrompt}`, creator.creator.name);
+    return res.status(201).json(await roomResponse(req, sceneRoom));
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.get('/rooms/by-slug/:slug', async (req, res) => {
+  try {
+    const hydrated = await store.hydrateRoom(await store.getRoomBySlug(req.params.slug));
+    return res.json(await roomResponse(req, hydrated));
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.get('/rooms/:roomId', async (req, res) => {
+  try {
+    const hydrated = await store.hydrateRoom(await store.getRoomById(req.params.roomId));
+    return res.json(await roomResponse(req, hydrated));
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.post('/rooms/:roomId/evolve', async (req, res) => {
+  try {
+    const creator = await auth.requireCreator(req, store);
+    const parsed = EvolveRoomInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return apiError(res, 400, 'Invalid evolve payload', parsed.error.flatten());
+    }
+    const room = await evolveRoom(req.params.roomId, parsed.data.prompt, creator.creator.name);
+    return res.json({
+      ...(await roomResponse(req, room)),
+      event: {
+        kind: 'room_evolved',
+        roomId: room.summary.id,
+        acceptedAt: now(),
+      },
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.post('/rooms/:roomId/messages', async (req, res) => {
+  try {
+    await auth.requireCreator(req, store);
+    const parsed = SendRoomMessageInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return apiError(res, 400, 'Invalid message payload', parsed.error.flatten());
+    }
+    const message = await store.addMessage(req.params.roomId, parsed.data);
+    return res.status(201).json({ message });
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.post('/rooms/:roomId/invite', async (req, res) => {
+  try {
+    await auth.requireCreator(req, store);
+    const parsed = InviteRoomInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return apiError(res, 400, 'Invalid invite payload', parsed.error.flatten());
+    }
+    const room = await store.hydrateRoom(await store.getRoomById(req.params.roomId));
+    const invite = await store.issueInvite(room, parsed.data.invitedBy, parsed.data.inviteeLabel, APP_BASE_URL);
+    await appendSystemMessage(room.summary.id, `${parsed.data.invitedBy} invited ${parsed.data.inviteeLabel}.`);
+    return res.status(201).json(RoomInviteResponseSchema.parse({ invite }));
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.post('/rooms/:roomId/participation-mode', async (req, res) => {
+  try {
+    const creator = await auth.requireCreator(req, store);
+    const parsed = SetParticipationModeInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return apiError(res, 400, 'Invalid participation payload', parsed.error.flatten());
+    }
+    await store.setParticipationMode(req.params.roomId, parsed.data.mode, creator.creator.name);
+    const room = await store.hydrateRoom(await store.getRoomById(req.params.roomId));
+    return res.json(await roomResponse(req, room));
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.post('/rooms/:roomId/suggestions', async (req, res) => {
+  try {
+    const room = await store.hydrateRoom(await store.getRoomById(req.params.roomId));
+    const viewer = await store.resolveViewer({
+      room,
+      creator: (await auth.authContextFrom(req, store))?.creator ?? null,
+      inviteToken: inviteTokenFrom(req),
+    });
+    if (!viewer.canSuggest) {
+      throw new ForbiddenError('Suggestions are not enabled for this viewer.');
+    }
+
+    const ip = req.ip || 'unknown';
+    if (rateLimit(`${req.params.roomId}:${ip}:suggestion`, 6, 60_000)) {
+      return apiError(res, 429, 'Too many suggestions. Slow down and try again.');
+    }
+
+    const parsed = CreateSuggestionInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return apiError(res, 400, 'Invalid suggestion payload', parsed.error.flatten());
+    }
+    const suggestion = await store.addSuggestion(req.params.roomId, parsed.data);
+    return res.status(201).json({ suggestion });
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.post('/rooms/:roomId/suggestions/:suggestionId/apply', async (req, res) => {
+  try {
+    const creator = await auth.requireCreator(req, store);
+    const suggestion = await store.updateSuggestionStatus(req.params.roomId, req.params.suggestionId, 'applied', creator.creator.name);
+    const room = await evolveRoom(req.params.roomId, suggestion.text, creator.creator.name);
+    await appendSystemMessage(room.summary.id, `Suggestion applied: ${suggestion.text}`);
+    return res.json({
+      suggestion,
+      ...(await roomResponse(req, room)),
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+app.post('/rooms/:roomId/suggestions/:suggestionId/dismiss', async (req, res) => {
+  try {
+    const creator = await auth.requireCreator(req, store);
+    const suggestion = await store.updateSuggestionStatus(
+      req.params.roomId,
+      req.params.suggestionId,
+      'dismissed',
+      creator.creator.name,
+    );
+    await appendSystemMessage(req.params.roomId, `Suggestion dismissed: ${suggestion.text}`);
+    return res.json({ suggestion });
+  } catch (error) {
+    return handleError(res, error);
+  }
+});
+
+const start = async () => {
+  await store.init();
+  app.listen(PORT, () => {
+    console.log(
+      `oblique-api listening on http://localhost:${PORT} using ${roomSceneProvider.name} scene provider with ${driftBridge.enabled() ? 'configured' : 'disabled'} Drift bridge`,
+    );
+  });
+};
+
+start().catch((error) => {
+  console.error('Failed to start oblique-api', error);
+  process.exitCode = 1;
 });

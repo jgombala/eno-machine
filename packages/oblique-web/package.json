@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "python3 -m http.server 4173 -d src",
-    "build": "echo 'static prototype - no build step'",
-    "lint": "echo 'lint not configured yet'",
-    "test": "echo 'tests not configured yet'"
+    "build": "node scripts/build.mjs",
+    "lint": "node --check src/app.js && node --check src/config.js && node --check scripts/build.mjs",
+    "test": "node --test test/**/*.test.mjs"
   }
 }

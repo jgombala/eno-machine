@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { rand, irand, sine, sine2, cosine, saw, saw2, isaw, tri, tri2, square, square2, perlin, perlinWith, range, choose, wchoose, wchooseBy, sig, perlin2With, perlin2, xorwise, timeToIntSeed, intSeedToRand, timeToRand, timeToRands } from './signals';
+import { rand, irand, sine, sine2, saw, tri, square, perlin, perlinWith, range, choose, wchoose, wchooseBy, sig, perlin2With, perlin2, xorwise, timeToIntSeed, intSeedToRand, timeToRand, timeToRands } from './signals';
 import { pure } from './primitives';
 import { Span } from '../types';
 

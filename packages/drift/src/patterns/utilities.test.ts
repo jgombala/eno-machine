@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { brak, inv, invert, pequal, discretise, toMIDI, beat, enclosingArc, layer, arpeggiate, arpg, pickF, swap, stutter, spreadf, sseq, sseqs, press, pressBy, wedge, snowball, chromaticiseBy, chromaticizeBy, soak } from './utilities';
-import { pure, sequence, fast, slow, rev, stack } from './primitives';
+import { pure, sequence, fast, slow, stack } from './primitives';
 import { Span } from '../types';
 
 describe('Utility Functions', () => {
@@ -293,7 +293,7 @@ describe('Utility Functions', () => {
   describe('arpeggiate', () => {
     it('should spread events with same timespan', () => {
       // Create a pattern with simultaneous events
-      const pattern = (arc: Span) => [
+      const pattern = (_arc: Span) => [
         { whole: { begin: 0, end: 0.5 }, part: { begin: 0, end: 0.5 }, value: 1 },
         { whole: { begin: 0, end: 0.5 }, part: { begin: 0, end: 0.5 }, value: 2 },
         { whole: { begin: 0, end: 0.5 }, part: { begin: 0, end: 0.5 }, value: 3 },
@@ -315,7 +315,7 @@ describe('Utility Functions', () => {
     });
 
     it('should handle single event', () => {
-      const pattern = (arc: Span) => [
+      const pattern = (_arc: Span) => [
         { whole: { begin: 0, end: 1 }, part: { begin: 0, end: 1 }, value: 'x' },
       ];
       
@@ -341,7 +341,7 @@ describe('Utility Functions', () => {
 
   describe('arpg', () => {
     it('should be alias for arpeggiate', () => {
-      const pattern = (arc: Span) => [
+      const pattern = (_arc: Span) => [
         { whole: { begin: 0, end: 1 }, part: { begin: 0, end: 1 }, value: 1 },
         { whole: { begin: 0, end: 1 }, part: { begin: 0, end: 1 }, value: 2 },
       ];

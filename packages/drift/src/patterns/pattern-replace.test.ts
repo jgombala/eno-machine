@@ -7,7 +7,7 @@ import {
   prrw, prr, preplace, prep, preplace1, preplaceWith, prw, preplaceWith1, prw1,
   protate, prot, prot1
 } from './pattern-replace';
-import { pure, sequence } from './primitives';
+import { sequence } from './primitives';
 import { Span } from '../types';
 
 describe('Pattern Replace/Rotate Functions', () => {

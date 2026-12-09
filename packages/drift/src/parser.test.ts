@@ -122,8 +122,16 @@ describe('MiniNotationParser', () => {
       const spans = events.map((e) => [e.value, e.whole.begin, e.whole.end]);
 
       expect(spans).toEqual([
-        [0, 0, 1],
-        [0, 1, 2],
+        [0, 0, 0.25],
+        [0, 0.25, 0.5],
+        [0, 0.5, 0.75],
+        [1, 0.75, 0.875],
+        [1, 0.875, 1],
+        [0, 1, 1.25],
+        [0, 1.25, 1.5],
+        [0, 1.5, 1.75],
+        [1, 1.75, 1.875],
+        [1, 1.875, 2],
       ]);
     });
   });
@@ -166,8 +174,10 @@ describe('MiniNotationParser', () => {
       const spans = events.map((e) => [e.value, e.whole.begin, e.whole.end]);
 
       expect(spans).toEqual([
-        [0, 0, 4],
-        [1, 4, 8],
+        [0, 0, 2],
+        [1, 2, 4],
+        [0, 4, 6],
+        [1, 6, 8],
       ]);
     });
   });

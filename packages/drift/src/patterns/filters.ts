@@ -194,16 +194,17 @@ export function degradeOverBy<T>(
   pattern: Pattern<T>
 ): Pattern<T> {
   return (arc: Span): Event<T>[] => {
+    const patternEvents = pattern(arc);
+
     // Get probability for this time range
     const slowProb = slow(cycles, probabilityPattern);
     const probEvents = slowProb(arc);
     
-    if (probEvents.length === 0) return pattern(arc);
+    if (probEvents.length === 0) return patternEvents;
     
     const prob = probEvents[0].value;
-    
-    // Get pattern events
-    const patternEvents = pattern(arc);
+    if (prob <= 0) return patternEvents;
+    if (prob >= 1) return [];
     
     // Get random values (fast repeated over cycles)
     const fastRand = fastRepeatCycles(cycles, rand());

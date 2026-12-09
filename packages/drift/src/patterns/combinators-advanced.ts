@@ -17,7 +17,7 @@
  * (at your option) any later version.
  */
 
-import { Pattern, Span, Time, Event } from '../types';
+import { Pattern, Span, Event } from '../types';
 import { fast } from './primitives';
 import { stretch } from './advanced';
 import { mask, filterValues } from './filters';

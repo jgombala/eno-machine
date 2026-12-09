@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { stretch, timeLoop, seqPLoop, seqP, ur, inhabit, flatpat } from './advanced';
-import { pure, sequence, fast, slow } from './primitives';
+import { sequence, fast } from './primitives';
 import { Span } from '../types';
 
 describe('Advanced Pattern Functions', () => {
@@ -250,7 +250,7 @@ describe('Advanced Pattern Functions', () => {
     });
 
     it('should preserve event timespans', () => {
-      const pattern = (arc: Span) => [
+      const pattern = (_arc: Span) => [
         { whole: { begin: 0, end: 0.5 }, part: { begin: 0, end: 0.5 }, value: [1, 2, 3] },
       ];
       
