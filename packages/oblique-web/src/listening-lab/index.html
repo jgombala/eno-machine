@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Listening Lab · Obliq</title>
+  <link rel="stylesheet" href="./lab.css">
+  <script type="module" src="./lab.js?v=11"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/">Obliq</a>
+    <a class="room-link" href="/#/rooms/red-desert-relay">Open Red Desert Relay <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Listening Lab</h1>
+      <p>Switch between a reference and our render. Look for the kick’s falling pitch, the acid harmonics, and the echoes that fill the gaps.</p>
+    </section>
+
+    <div class="toolbar">
+      <div class="pairing" role="group" aria-label="Comparison presets">
+        <button type="button" data-pair="reference" aria-pressed="true">Reference &amp; render</button>
+        <button type="button" data-pair="kick" aria-pressed="false">Kick A/B</button>
+        <button type="button" data-pair="drive" aria-pressed="false">Acid drive</button>
+        <button type="button" data-pair="envelope" aria-pressed="false">Filter envelope</button>
+        <button type="button" data-pair="hats" aria-pressed="false">Hat build</button>
+        <button type="button" data-pair="hard-drive" aria-pressed="false">Hard drive</button>
+        <button type="button" data-pair="kick-space" aria-pressed="false">Kick-keyed space</button>
+        <button type="button" data-pair="stock-fx" aria-pressed="false">openDAW Waveshaper</button>
+      </div>
+      <div class="view-options">
+        <label class="range-label">Frequency view
+          <select id="frequency">
+            <option value="full">Full mix · 32 Hz–16 kHz</option>
+            <option value="low">Kick detail · 32–350 Hz</option>
+            <option value="mel">Log-mel · 32 Hz–16 kHz</option>
+          </select>
+        </label>
+        <label class="range-label"><input type="checkbox" id="show-rejected"> Show rejected</label>
+      </div>
+    </div>
+
+    <div class="decks">
+      <article class="deck" data-deck="0">
+        <div class="deck-header">
+          <label for="source-a">A</label>
+          <select id="source-a" aria-label="Track A"></select>
+        </div>
+        <audio controls preload="metadata" aria-label="Play track A"></audio>
+        <div class="deck-actions">
+          <a class="deck-download" download>Download</a>
+          <div class="rating" role="group" aria-label="Rate track A" hidden>
+            <button type="button" data-rating="liked" aria-label="Thumbs up for track A" title="Like this audition" aria-pressed="false">👍</button>
+            <button type="button" data-rating="rejected" aria-label="Thumbs down for track A" title="Reject this audition" aria-pressed="false">👎</button>
+          </div>
+        </div>
+        <figure>
+          <div class="plot" aria-hidden="true">
+            <canvas width="650" height="280"></canvas>
+            <span class="playhead" hidden></span>
+          </div>
+          <figcaption aria-live="polite"></figcaption>
+        </figure>
+        <p class="track-note"></p>
+        <a class="source" target="_blank" rel="noopener noreferrer" hidden>Source recording ↗</a>
+      </article>
+      <article class="deck" data-deck="1">
+        <div class="deck-header">
+          <label for="source-b">B</label>
+          <select id="source-b" aria-label="Track B"></select>
+        </div>
+        <audio controls preload="metadata" aria-label="Play track B"></audio>
+        <div class="deck-actions">
+          <a class="deck-download" download>Download</a>
+          <div class="rating" role="group" aria-label="Rate track B" hidden>
+            <button type="button" data-rating="liked" aria-label="Thumbs up for track B" title="Like this audition" aria-pressed="false">👍</button>
+            <button type="button" data-rating="rejected" aria-label="Thumbs down for track B" title="Reject this audition" aria-pressed="false">👎</button>
+          </div>
+        </div>
+        <figure>
+          <div class="plot" aria-hidden="true">
+            <canvas width="650" height="280"></canvas>
+            <span class="playhead" hidden></span>
+          </div>
+          <figcaption aria-live="polite"></figcaption>
+        </figure>
+        <p class="track-note"></p>
+        <a class="source" target="_blank" rel="noopener noreferrer" hidden>Source recording ↗</a>
+      </article>
+    </div>
+
+    <div class="reading">
+      <label><input type="checkbox" id="loop" checked> Loop plotted excerpt</label>
+      <div class="color-key" aria-label="Spectrogram brightness scale from minus 84 to minus 18 decibels relative to full scale">
+        <span>−84</span><span class="ramp"></span><span>−18 dBFS</span>
+      </div>
+    </div>
+
+    <figure class="kick-detail" hidden>
+      <img src="/listening-media/kick-spectrogram.png" loading="lazy" alt="Isolated A/B kick spectrogram. Follow the second kick’s descending pitch from the attack to the sub tail.">
+      <figcaption>Isolated kick hits · same time, frequency, and intensity scale</figcaption>
+    </figure>
+
+    <details>
+      <summary>How to read the spectrogram</summary>
+      <p>Time runs left to right. Higher frequencies sit higher on the chart. Brighter colors mean more signal. Log-mel combines energy in overlapping bands spaced by perceived pitch. Both decks use the selected view and the same color scale.</p>
+      <p>Descending bands show pitch drops. Parallel horizontal bands can reveal a sustained note and its harmonics. A stereo mix can suggest a kick, hat, or acid line, while several instruments and effects can produce similar patterns.</p>
+      <a href="/listening-media/spectrogram.png" target="_blank" rel="noopener noreferrer">Open the prepared reference chart ↗</a>
+    </details>
+  </main>
+</body>
+</html>

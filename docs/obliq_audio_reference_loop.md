@@ -1,0 +1,19 @@
+# Obliq audio reference loop
+
+Obliq should turn a reference and a producer’s feedback into an editable, reproducible rack audition. Drift supplies the score and musical clock. The headless openDAW renderer supplies the audio and isolated track outputs for comparison. The offline audition tool can use the same rack descriptors that the shared player uses.
+
+## Evidence, proposals, and audition
+
+1. **Ingest the reference.** Keep the original and decode a stereo PCM working copy at 48 kHz to match the renderer. Mark the exact excerpt, downbeats, event windows, and the traits the producer wants. A request for “less of a hole at 4.4 s” takes precedence over matching an unrelated part of the reference.
+2. **Record evidence with uncertainty.** Measure onset timing, pitch candidates, beat-relative energy, envelopes, mid/side energy, and decay. Optional source separation yields estimates for the reference. Compare those to the real outputs from Obliq’s drum, synth, and effects tracks. An audio model can supply descriptive hypotheses. Treat a periodic dip, an estimated cutoff curve, and a guess about the processor as different evidence.
+3. **Make an editable proposal.** Use an Obliq-owned, versioned rack configuration with catalog device IDs, parameter values and units, explicit routing, score, tempo, and automation in musical time. The semantic model can propose a small patch and an accompanying prompt. Check parameter names and bounds against the renderer’s device capabilities before the audio job runs.
+4. **Render, measure, and iterate.** Keep the last accepted patch as the baseline. Vary one control or a small related group, render each candidate headlessly, level-match, and score the requested traits in time-aligned windows. Keep the strongest candidate and use the remaining error to choose the next change. Record input hashes, patch, engine version, clip, measurements, and each decision. A catalog with thousands of controls still only exposes the knobs relevant to the current edit.
+5. **Accept by ear.** Promote a candidate when it clears the agreed measurement bounds, preserves the parts the producer asked to keep, and wins the blind audition. Use a held-out phrase or room seed before making the patch a reusable default. When the score stalls or useful changes conflict, surface the best two takes with the tradeoff.
+
+## First bounded experiment
+
+The original Clip 1 bounce clears every non-kick channel from 4.4–4.8 seconds. Preserve the score, kick, existing effects, and final break. Replace only the first mute with a low-pass sweep. Use the same phrase with the first mute removed to calibrate the comparison. The first openDAW pass tested 1.1, 1.7, and 2.5 kHz cutoffs.
+
+The scorer measured the kick-subtracted full-mix residual from 4.44–4.74 seconds. The local production target was about 2 dB less energy at 400–1,200 Hz and 8 dB less energy at 2.5–8 kHz relative to the same phase with the filter open. The residual includes the effects of the master Waveshaper. The first pass darkened the turnaround too much. A second pass moved to 3.3, 4.1, and 5 kHz. The 5 kHz render ranked first, leaving 400–1,200 Hz energy effectively unchanged and lowering 2.5–8 kHz energy by 8.06 dB in that window. It is level-matched to the original for producer review. [OpenDAW experiment](obliq_magenta_spike/metro-tone/opendaw/README.md)
+
+This tests the render-and-compare path with a known opening patch. A full reference-to-rack trial can then hide the parameters of an existing Obliq render, check that the loop recovers the audible effect, and use Metro Acid to test how well the same method handles an outside mix. Research on perceptual sound matching evaluates audio similarity and listening scores as distinct signals. [Evaluating Sound Similarity Metrics for Differentiable, Iterative Sound-Matching](https://arxiv.org/abs/2506.22628)

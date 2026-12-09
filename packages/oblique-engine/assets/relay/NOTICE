@@ -1,0 +1,16 @@
+Red Desert Relay drum recordings
+
+Michael Fischer (Technopolis), Roland TR-808 Sound Sample Set 1.0.0, 1994.
+The upstream package is published under CC0 1.0 Universal.
+https://github.com/tidalcycles/sounds-tr808-fischer/tree/85fbecf1bec32553395625ea659e2a56dfd7c0e1
+https://creativecommons.org/publicdomain/zero/1.0/
+The upstream legal text accompanies these samples in LICENSE-fischer-CC0.txt.
+
+kick.pcm         bd8/BD5025.WAV
+clap.pcm         cp8/CP.WAV
+closed-hat.pcm   ch8/CH.WAV
+open-hat.pcm     oh8/OH25.WAV
+
+The Fischer one-shots are trimmed and given short edge fades and consistent headroom.
+long-drop-kick.pcm is an original Obliq synthesis study. It contains no reference audio.
+Format: mono, signed 16-bit little-endian PCM at 32,000 Hz.
