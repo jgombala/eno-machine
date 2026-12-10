@@ -211,9 +211,7 @@ try {
   };
   assert.equal(await evaluate("document.documentElement.scrollWidth <= window.innerWidth"), true);
   let initialStationFrame;
-  async function checkStillStation() {
-    const afterMorph = await stationFrame(.9);
-    const largestChange = await evaluate(`(async () => {
+  const frameDifference = (beforeFrame, afterFrame) => evaluate(`(async () => {
       async function readFrame(data) {
         const image = new Image();
         image.src = "data:image/png;base64," + data;
@@ -225,11 +223,25 @@ try {
         context.drawImage(image, 0, 0);
         return context.getImageData(0, 0, canvas.width, canvas.height).data;
       }
-      const before = await readFrame(${JSON.stringify(initialStationFrame)});
-      const after = await readFrame(${JSON.stringify(afterMorph)});
+      const before = await readFrame(${JSON.stringify(beforeFrame)});
+      const after = await readFrame(${JSON.stringify(afterFrame)});
       if (before.length !== after.length) return 255;
       return before.reduce((difference, channel, index) => Math.max(difference, Math.abs(channel - after[index])), 0);
     })()`);
+  // The compositor can still be settling a few edge pixels on the first capture,
+  // so take a frame only once two captures in a row agree.
+  const settledStationFrame = async (pointerFraction) => {
+    let frame = await stationFrame(pointerFraction);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const next = await stationFrame(pointerFraction);
+      if (await frameDifference(frame, next) <= 1) return next;
+      frame = next;
+    }
+    return frame;
+  };
+  async function checkStillStation() {
+    const afterMorph = await settledStationFrame(.9);
+    const largestChange = await frameDifference(initialStationFrame, afterMorph);
     // Chromium can round a few blended pixels by one channel value between captures.
     assert.ok(largestChange <= 1, `The station must stay still after playback and morphs (largest pixel change: ${largestChange})`);
   }
@@ -240,7 +252,7 @@ try {
     assert.equal(await evaluate('document.querySelector("[data-scan-motion]") === null'), true);
     assert.equal(await evaluate('document.querySelector("#moss-title").textContent'), "Red Desert Relay");
     await until(() => evaluate('document.querySelector("[data-motion]").textContent === "0%"'));
-    initialStationFrame = await stationFrame(.1);
+    initialStationFrame = await settledStationFrame(.1);
     assert.ok(initialStationFrame.length > 20000);
   } else {
     assert.equal(await evaluate('Boolean(document.querySelector(".moss-scene").getContext("webgl2"))'), !fallback);
