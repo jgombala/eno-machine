@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createEngine } from "../../packages/oblique-web/src/room/engine-wasm.js";
 import { CONTROL_IDS, ROOM_CONFIGS } from "../../packages/oblique-web/src/room/room-config.js";
 const root = new URL("../../packages/oblique-web/src/room/generated/", import.meta.url);
-const [core, voice] = await Promise.all(["oblique-engine.wasm","open303.wasm"].map(async name => WebAssembly.compile(await readFile(new URL(name, root)))));
+const [core, voice] = await Promise.all(["drift.wasm","open303.wasm"].map(async name => WebAssembly.compile(await readFile(new URL(name, root)))));
 const room = ROOM_CONFIGS["/rooms/red-desert-relay"];
 const presets = {
   baseline: {},

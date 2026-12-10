@@ -15,7 +15,7 @@ Operational means:
 ### 0) Lock Rules + Sources
 - Confirm behavior-only Strudel reading policy (no copying).
 - Use TidalCycles as primary behavioral reference.
-- Keep references local: `packages/drift/reference-tidal`, `packages/drift/reference-strudel/strudel`.
+- Keep references local: `packages/drift-legacy/reference-tidal`, `packages/drift-legacy/reference-strudel/strudel`.
 - Document any behavior decisions in `_docs/porting_notes.md`.
 
 ### 1) Inventory + Gap Map (single pass)

@@ -1,7 +1,7 @@
 # TidalCycles Port Tracking - 1:1 Implementation
 
 **Date:** December 7, 2025  
-**Source:** `packages/drift/reference-tidal/` (TidalCycles GPL-3.0)  
+**Source:** `packages/drift-legacy/reference-tidal/` (TidalCycles GPL-3.0)  
 **Repository:** https://codeberg.org/uzu/tidal  
 **Status:** 135/580 items (~23% overall)  
 **Tests:** 325 passing

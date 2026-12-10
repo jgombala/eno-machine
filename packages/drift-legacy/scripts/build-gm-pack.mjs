@@ -3,7 +3,7 @@
  * Build a SuperDirt-friendly GM sample pack from a SoundFont (SF2).
  *
  * Example:
- * node packages/drift/scripts/build-gm-pack.mjs \
+ * node packages/drift-legacy/scripts/build-gm-pack.mjs \
  *   --sf2 /path/to/FluidR3_GM.sf2 \
  *   --out /path/to/gm-pack/banks \
  *   --instruments gm_acoustic_bass,gm_epiano1,gm_piano

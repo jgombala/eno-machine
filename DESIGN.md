@@ -1,7 +1,12 @@
 # Design System — Eno Machine
 
 ## Product Context
-- **What this is:** Eno Machine is a research-grade generative music system composed of Oblique and Drift. Oblique generates evolving musical structures and room intent; Drift is the headless runtime that turns structured notation into time-accurate event streams for SuperDirt.
+- **What this is:** Obliq is a web app of generative audiovisual rooms. A creator prompts a world and its musical intent, the room plays and evolves forever, and guests join, suggest morphs, and watch or stream it. The repository is still named `eno-machine`.
+- **Names:**
+  - **Obliq** is the product: the shell, the rooms, the API and the shared contracts (`oblique-web`, `oblique-api`, `oblique-contracts`).
+  - **Drift** is the music engine inside each room. It keeps the clock, composes the score, plays every sound source and mixes the result, identically on every guest's device. It lives in `packages/drift`.
+  - **Lumen** is the picture engine inside each room. It renders the generated world and the procedural art presets, which follow Drift's telemetry. Its pixels feed back into Drift as motion and light. Today it lives in `oblique-web/src/room/` (`scene.js`, `scene-shaders.js`).
+  - **The legacy Drift runtime** (`packages/drift-legacy`, GPL, TypeScript to SuperDirt) is set aside. It is kept intact but is not part of Obliq.
 - **Who it's for:** The primary users are composers, tinkerers, collaborators, and curious listeners who want to open, shape, and inhabit long-running generative music rooms.
 - **Space/industry:** Generative music, creative tooling, collaborative ambient systems, live streaming.
 - **Project type:** Web app first, mobile companion later, with room publishing to endpoints such as YouTube and Twitch.
@@ -17,6 +22,20 @@
 - **Core promise:** Users open a room, prompt a world and its musical intent, invite others inside, and evolve the room over time.
 - **Shell principle:** The shell is stable, restrained, and architectural.
 - **Room principle:** The room is atmospheric, mutable, and emotionally specific.
+
+## System Map
+Three zones. Design surfaces and copy should keep them distinct.
+
+| Zone | What lives there | Runs where |
+|------|------------------|------------|
+| **In the room** | The shell and HUD; **Drift** (clock, composer, sources, mixer); **Lumen** (generated world, procedural art presets, visual FX) | Every guest's browser, from one shared timeline |
+| **Around the room** | Room coordinator (timeline, cues, invites, suggestions); intent router (words to allowed changes); catalog and asset store; **world image generator**; **MRT3 stem generator**; broadcast renderer | Hosted services; they make assets or order cues, and never render the room for a guest |
+| **Outside the room** | openDAW workbench, sound design, device builds (Ambient Town, Faust, RNBO), qualification, model work | Authoring only; only approved builds reach the catalog. openDAW is AGPL and never ships |
+
+- **Sound:** Drift composes and plays. Ambient Town devices, ambient beds and MRT3 stems are sources inside Drift. Audio FX sit on Drift's mixer.
+- **Picture:** the world image generator makes images, depth and morph frames around the room. The images are saved by hash, and Lumen renders them in the room. Procedural art presets are shader passes in Lumen's own WebGL2 chain, such as pixelate, dither, outlines, shift and afterimage. They are visual FX, separate from Drift's audio FX.
+- **The loop:** Drift sends meters and phases to Lumen. Lumen sends light and motion back to Drift as bounded modulation.
+- **Licenses:** permissive only in anything that ships to the room.
 
 ## Surface Principles
 - **Landing page:** Nearly empty. Present the identity, a one-line promise, and sign in or sign up actions. Do not clutter it with generic marketing sections.
@@ -88,3 +107,4 @@
 | 2026-03-26 | Initial design system created | Created by /design-consultation based on repo context, user product framing, and adjacent product research |
 | 2026-03-26 | Rooms established as the core product object | A room unifies scene, music, collaboration, and streaming in a way a track or dashboard object cannot |
 | 2026-03-26 | Dashboard defined as a gallery of doors | Thresholds reinforce the room metaphor and avoid generic app card patterns |
+| 2026-12-09 | Names and system map updated: Obliq = product, Drift = music engine (`packages/drift`), Lumen = picture engine; legacy Drift runtime moved to `packages/drift-legacy` | The March split (Oblique composes, Drift plays to SuperDirt) no longer matches the code or the station design |

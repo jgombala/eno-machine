@@ -1,10 +1,10 @@
 #![allow(dead_code)]
 
-#[path = "../../packages/oblique-engine/src/rack.rs"]
+#[path = "../../packages/drift/src/rack.rs"]
 mod rack;
-#[path = "../../packages/oblique-engine/src/controls.rs"]
+#[path = "../../packages/drift/src/controls.rs"]
 mod controls;
-#[path = "../../packages/oblique-engine/src/score.rs"]
+#[path = "../../packages/drift/src/score.rs"]
 mod score;
 
 use std::{fs, io::{self, BufWriter, Write}, path::Path};

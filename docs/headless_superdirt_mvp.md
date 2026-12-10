@@ -13,7 +13,7 @@ brew install supercollider
 ```
 
 ## 2) Headless SuperDirt script
-Use the bundled script in `packages/drift/scripts/superdirt_headless.scd` or create your own:
+Use the bundled script in `packages/drift-legacy/scripts/superdirt_headless.scd` or create your own:
 ```supercollider
 // Headless SuperDirt bootstrap
 s.options.numOutputBusChannels = 2;
@@ -52,7 +52,7 @@ If you want `scsynth` on a separate host, start it there and set `s.options.serv
 
 ### Dev convenience (Drift repo)
 ```bash
-cd packages/drift
+cd packages/drift-legacy
 npm run superdirt:dev
 ```
 
@@ -66,11 +66,11 @@ Optional env vars:
 Note: the headless script receives these values via command-line args passed by
 `scripts/start-superdirt.sh`, not directly via `getenv`.
 
-You can also create `packages/drift/.env` (ignored by git). Copy from:
-- `packages/drift/.env.example`
+You can also create `packages/drift-legacy/.env` (ignored by git). Copy from:
+- `packages/drift-legacy/.env.example`
 
 ## 4) Run Drift and send OSC
-From `packages/drift`:
+From `packages/drift-legacy`:
 ```bash
 npm run build
 node dist/index.js
@@ -78,7 +78,7 @@ node dist/index.js
 
 Then POST a config to `/morph` or use a quick OSC smoke test:
 ```bash
-node -e "const {OSCClient}=require('./packages/drift/dist/osc-client.js'); const client=new OSCClient({host:'127.0.0.1',port:57120},{info:()=>{},error:console.error}); client.play({s:'bd',gain:1,orbit:0,cps:1,cycle:0,delta:0.25}); setTimeout(()=>client.close(),100);"
+node -e "const {OSCClient}=require('./packages/drift-legacy/dist/osc-client.js'); const client=new OSCClient({host:'127.0.0.1',port:57120},{info:()=>{},error:console.error}); client.play({s:'bd',gain:1,orbit:0,cps:1,cycle:0,delta:0.25}); setTimeout(()=>client.close(),100);"
 ```
 
 ## 5) Audio capture (streaming)

@@ -17,7 +17,7 @@ from scipy.signal import oaconvolve, resample
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ENGINE = ROOT / "packages/oblique-engine/src"
+ENGINE = ROOT / "packages/drift/src"
 RATE = 48_000
 LENGTH = RATE * 16
 TABLE_LENGTH = 1_024

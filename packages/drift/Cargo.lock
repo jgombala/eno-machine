@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "oblique-room-engine"
+name = "drift"
 version = "0.1.0"

@@ -7,7 +7,7 @@ import sys
 import wave
 
 ROOT = Path(__file__).resolve().parents[3]
-SOURCE = ROOT / "packages/oblique-engine/assets/relay"
+SOURCE = ROOT / "packages/drift/assets/relay"
 PAD_SPEC = (
     ("kick", "Kick", 36, 5, -3),
     ("clap", "Clap", 39, 6, -8),

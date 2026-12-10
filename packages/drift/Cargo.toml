@@ -1,11 +1,11 @@
 [package]
-name = "oblique-room-engine"
+name = "drift"
 version = "0.1.0"
 edition = "2021"
 publish = false
 
 [lib]
-name = "oblique_engine"
+name = "drift"
 crate-type = ["cdylib", "rlib"]
 
 [profile.release]

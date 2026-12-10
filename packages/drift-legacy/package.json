@@ -1,5 +1,5 @@
 {
-  "name": "@eno-machine/drift",
+  "name": "@eno-machine/drift-legacy",
   "version": "0.1.0",
   "description": "Drift - GPL-3.0 Pattern Runtime Engine for Eno Machine",
   "license": "GPL-3.0",

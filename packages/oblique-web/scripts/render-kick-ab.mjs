@@ -4,7 +4,7 @@ import { createEngine } from "../src/room/engine-wasm.js";
 const generated = new URL("../src/room/generated/", import.meta.url);
 const output = new URL("../../../.cache/relay-listening/", import.meta.url);
 const compile = async (file) => WebAssembly.compile(await readFile(new URL(file, generated)));
-const [core, synth] = await Promise.all([compile("oblique-engine.wasm"), compile("open303.wasm")]);
+const [core, synth] = await Promise.all([compile("drift.wasm"), compile("open303.wasm")]);
 const rate = 48000;
 const preRoll = 2 * rate;
 const frames = 8 * rate;

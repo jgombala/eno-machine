@@ -1,5 +1,5 @@
 Licensing Notice
 
-The Eno Machine repository is proprietary except for packages/drift, which is
-licensed under the GNU General Public License v3.0. See packages/drift/LICENSE
+The Eno Machine repository is proprietary except for packages/drift-legacy, which is
+licensed under the GNU General Public License v3.0. See packages/drift-legacy/LICENSE
 for details.

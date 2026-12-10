@@ -18,7 +18,7 @@ measure −20.25 and −20.27 LUFS. The full-room bounces measure −18.60 and
 Lab presents those bounces alongside the reference and audition clips.
 [Kick design and spectrogram](obliq_magenta_spike/kick-ab/README.md)
 
-[Room view and controls](../packages/oblique-web/src/room/room-view.js) · [Scene](../packages/oblique-web/src/room/relay-scene.js) · [Rack](../packages/oblique-engine/src/relay.rs) · [Sample credits](../packages/oblique-engine/assets/relay/NOTICE)
+[Room view and controls](../packages/oblique-web/src/room/room-view.js) · [Scene](../packages/oblique-web/src/room/relay-scene.js) · [Rack](../packages/drift/src/relay.rs) · [Sample credits](../packages/drift/assets/relay/NOTICE)
 
 ## Performance references
 

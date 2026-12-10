@@ -7,6 +7,6 @@ All rights reserved.
 This repository is proprietary and may not be copied, modified, distributed, or
 used except as expressly authorized in writing by the copyright holder.
 
-Exception: The component located at packages/drift is licensed under the GNU
-General Public License v3.0. Its license terms are in packages/drift/LICENSE
+Exception: The component located at packages/drift-legacy is licensed under the GNU
+General Public License v3.0. Its license terms are in packages/drift-legacy/LICENSE
 and apply to that component and its derivatives.

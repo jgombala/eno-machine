@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createEngine } from "../../packages/oblique-web/src/room/engine-wasm.js";
 import { CONTROL_IDS } from "../../packages/oblique-web/src/room/room-config.js";
 const path = new URL("../../packages/oblique-web/src/room/generated/", import.meta.url);
-const [core, synth] = await Promise.all(["oblique-engine.wasm","open303.wasm"].map(async (name) => WebAssembly.compile(await readFile(new URL(name,path)))));
+const [core, synth] = await Promise.all(["drift.wasm","open303.wasm"].map(async (name) => WebAssembly.compile(await readFile(new URL(name,path)))));
 const frames = 8 * 48000;
 for (const [name, grit, motion] of [["base",.62,0],["no-grit",0,0],["moving",.62,.09],["grit-max",1,0]]) {
   const engine = createEngine(core,synth);

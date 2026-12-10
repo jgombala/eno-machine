@@ -18,7 +18,7 @@ Provide always-on GM instruments (e.g., `gm_acoustic_bass`, `gm_epiano1`) in Dri
 
 ### Script
 ```
-node packages/drift/scripts/build-gm-pack.mjs \
+node packages/drift-legacy/scripts/build-gm-pack.mjs \
   --sf2 /path/to/FluidR3_GM.sf2 \
   --out /path/to/gm-pack/banks \
   --instruments gm_acoustic_bass,gm_epiano1,gm_piano

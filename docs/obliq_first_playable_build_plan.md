@@ -30,7 +30,7 @@ The interactive multiplayer MVP builds on this room. Reuse Jackson’s invite, g
 
 ### Ownership and reuse
 
-- **New engine.** The provisional `packages/oblique-engine` owns the composer, rack DSP, performance fixtures, and eventually checkpoints. The blueprint calls for Rust/WASM and Web Audio. Rust is absent from this checkout’s toolchain, so provision and pin it at the start of implementation. Run the smallest headless score fixture and browser AudioWorklet smoke before expanding the rack.
+- **New engine.** The provisional `packages/drift` owns the composer, rack DSP, performance fixtures, and eventually checkpoints. The blueprint calls for Rust/WASM and Web Audio. Rust is absent from this checkout’s toolchain, so provision and pin it at the start of implementation. Run the smallest headless score fixture and browser AudioWorklet smoke before expanding the rack.
 - **Existing web app.** Reuse the gallery and room stage and keep the stage mounted across UI updates. A browser module owns the canvas, audio lifecycle, and view updates. Recover reusable fixture patterns and slug behavior from Jackson. Leave its historical worktree intact.
 - **Shared contracts.** Define score events, rack manifests, prompt cues, and telemetry in versioned contracts. Store a seed plus scheduled cues in the first local fixture so the same performance can be compared in tests. Add durable timelines, user identity and invites when moving to shared rooms.
 
@@ -38,7 +38,7 @@ The interactive multiplayer MVP builds on this room. Reuse Jackson’s invite, g
 
 | Owner | Writes | Interface |
 | --- | --- | --- |
-| Engine | `packages/oblique-engine/` | One original Rust crate exposing a seeded score and rack through a small WASM interface. Headless tests exercise the same performance logic used in the browser. |
+| Engine | `packages/drift/` | One original Rust crate exposing a seeded score and rack through a small WASM interface. Headless tests exercise the same performance logic used in the browser. |
 | Room view | The existing web entry point and stylesheet, plus a room view module | Keep the gallery and demo routes. Mount Moss Creek as a playable room in the same app. Own controls, accessible status, lifecycle, and the cue preview. |
 | Scene | The scene module under `oblique-web/src/room/` | Mount on a supplied canvas, accept timed audio telemetry, and emit six normalized measurements from a fixed view. Own graphics resources, 2D fallback, and cleanup. |
 | Integration | Worklet, browser audio adapter, and build/test entry points | Compile the one engine to WASM, pass it to the audio worklet, integrate the scene and UI, and run release checks. Preserve the existing workspace commands and demo behavior. |
