@@ -10,7 +10,7 @@ Plan for review · December 4, 2026
 
 The text field uses a local keyword matcher to select one of three authored moods. Typing “cold rain” selects Cold rain. The preview and apply flow sends that mood ID to the AudioWorklet. The Rust/WASM engine changes the rack texture on a bar boundary and the score on a phrase boundary. Its seeded composer is real and evolving, and its visual feedback uses live pixels. Text interpretation and music generation both run locally in this version. The browser makes no LLM request for a morph.
 
-[Keyword matcher](../packages/oblique-web/src/room/room-view.js#L34) · [Preview and apply](../packages/oblique-web/src/room/room-view.js#L353) · [Engine scheduling](../packages/oblique-engine/src/lib.rs#L56)
+[Keyword matcher](../packages/oblique-web/src/room/room-view.js#L34) · [Preview and apply](../packages/oblique-web/src/room/room-view.js#L353) · [Engine scheduling](../packages/drift/src/lib.rs#L56)
 
 ## 1. Immersive room and controls
 
@@ -45,7 +45,7 @@ Implement one validated control path for text, dials, and optional gestures. In 
 
 **Acceptance.** A drag changes timbre without clicks or restarts. A synchronized LFO shows and plays the selected division. Adding the optional voice enters musically and stays within voice, headroom, and callback budgets. The same recorded controls reproduce the same score and automation.
 
-[Current rack and feedback mapping](../packages/oblique-engine/src/rack.rs#L350) · [Current worklet interface](../packages/oblique-web/src/room/audio-worklet.js)
+[Current rack and feedback mapping](../packages/drift/src/rack.rs#L350) · [Current worklet interface](../packages/oblique-web/src/room/audio-worklet.js)
 
 ## 3. Invite a guest and hear the same performance
 

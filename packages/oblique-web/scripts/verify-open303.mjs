@@ -5,7 +5,7 @@ import { CONTROL_IDS } from "../src/room/room-config.js";
 
 const generated = new URL("../src/room/generated/", import.meta.url);
 const compile = async (file) => WebAssembly.compile(await readFile(new URL(file, generated)));
-const [core, synth] = await Promise.all([compile("oblique-engine.wasm"), compile("open303.wasm")]);
+const [core, synth] = await Promise.all([compile("drift.wasm"), compile("open303.wasm")]);
 const rate = 48000;
 const seed = 0x52445231;
 const fourBars = rate * 8;

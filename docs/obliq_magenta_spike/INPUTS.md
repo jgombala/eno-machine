@@ -1,6 +1,6 @@
 # Red Desert Relay input fixture
 
-The fixture uses source bars 8–15 from Obliq’s existing composer, starting with the Development section. The selected seed is `0x52445231`, with Rain mood and zero scene motion. The export retains the composer’s 17 lead events, pitches, velocities and gate lengths. It maps their positions from the stock 96 BPM beat grid to 132 BPM in 4/4. The existing kick and hat voices render all 41 percussion events from the same source bars. [Composer](../../packages/oblique-engine/src/score.rs#L121) · [Rack](../../packages/oblique-engine/src/rack.rs#L268)
+The fixture uses source bars 8–15 from Obliq’s existing composer, starting with the Development section. The selected seed is `0x52445231`, with Rain mood and zero scene motion. The export retains the composer’s 17 lead events, pitches, velocities and gate lengths. It maps their positions from the stock 96 BPM beat grid to 132 BPM in 4/4. The existing kick and hat voices render all 41 percussion events from the same source bars. [Composer](../../packages/drift/src/score.rs#L121) · [Rack](../../packages/drift/src/rack.rs#L268)
 
 | File | Content |
 | --- | --- |

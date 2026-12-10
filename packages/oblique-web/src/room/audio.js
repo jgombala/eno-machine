@@ -1,7 +1,7 @@
 import { CONTROL_IDS } from "./room-config.js";
 import { createEngine } from "./engine-wasm.js";
 
-const engineURL = new URL("./generated/oblique-engine.wasm", import.meta.url);
+const engineURL = new URL("./generated/drift.wasm", import.meta.url);
 const openDawURL = new URL("./generated/opendaw/rack.js", import.meta.url);
 const glassChamberURL = new URL("./generated/glass-chamber/rack.js", import.meta.url);
 const open303URL = new URL("./generated/open303.wasm", import.meta.url);

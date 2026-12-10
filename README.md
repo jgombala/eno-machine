@@ -1,21 +1,23 @@
 # Eno Machine
 
-Eno Machine is a research and engineering project for **agentic, generative music systems**. It centers on **Drift**, a headless pattern engine that turns structured musical notation into time‑accurate event streams and drives a DSP engine (SuperDirt today). The broader vision includes **Oblique**, an agentic composer that generates evolving musical structures without a human in the loop.
+Eno Machine is the repository for **Obliq**, a web app of generative audiovisual rooms. Each room runs on **Drift**, Obliq's music engine, which composes, plays and mixes the room in every guest's browser. The original Drift runtime, a headless pattern engine that drove SuperDirt, is kept as `packages/drift-legacy`.
 
 Copyright (c) 2026 Jeff Gombala. All rights reserved.
 
 ## What’s in this repo
-- `packages/drift` — Drift engine (GPL‑3.0): JSON/HTTP microservice that schedules patterns and emits OSC to SuperDirt.
+- `packages/drift` — Drift, Obliq's music engine (proprietary): a Rust crate compiled to WASM that composes, plays and mixes each room in the browser.
+- `packages/oblique-web`, `packages/oblique-api`, `packages/oblique-contracts` — the Obliq app, API and shared contracts.
+- `packages/drift-legacy` — the legacy Drift runtime (GPL‑3.0), set aside: a JSON/HTTP microservice that schedules patterns and emits OSC to SuperDirt.
 
 ## Architecture (high level)
 ```
-Oblique (composer) → Drift (scheduler) → DSP engine (SuperDirt) → Audio → Streaming
+Prompt → intent router → room coordinator → Drift (sound) + Lumen (picture) in each browser → speakers, screen, stream
 ```
 
 ## Licensing & attribution
-- **Repository license split:** All code is proprietary **except** `packages/drift`, which is GPL‑3.0.
-- **Drift is GPL‑3.0**. See `packages/drift/LICENSE`.
-- Drift’s design is a clean‑room port informed by **TidalCycles** (GPL‑3.0). Tidal is a behavioral reference for pattern semantics. When Tidal‑derived concepts are implemented, Drift files include GPL headers and attribution.
+- **Repository license split:** All code is proprietary **except** `packages/drift-legacy`, which is GPL‑3.0.
+- **The legacy Drift runtime is GPL‑3.0**. See `packages/drift-legacy/LICENSE`. The new Drift engine in `packages/drift` is not GPL.
+- The legacy runtime’s design is a clean‑room port informed by **TidalCycles** (GPL‑3.0). Tidal is a behavioral reference for pattern semantics. When Tidal‑derived concepts are implemented, its files include GPL headers and attribution.
 - **Strudel (AGPL‑3.0)** is used strictly for behavioral inspiration and testing comparisons. We do **not** copy Strudel source.
 
 ## Third‑party references
@@ -24,7 +26,7 @@ Oblique (composer) → Drift (scheduler) → DSP engine (SuperDirt) → Audio �
 - **Strudel** — https://codeberg.org/uzu/strudel
 
 ## Development
-See `packages/drift/README.md` for Drift usage, API endpoints, and local setup.
+See `packages/drift-legacy/README.md` for legacy Drift usage, API endpoints, and local setup.
 
 ---
 

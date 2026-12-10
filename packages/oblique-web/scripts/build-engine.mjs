@@ -20,7 +20,7 @@ if (usingLocalToolchain) {
 
 const result = spawnSync(usingLocalToolchain ? localCargo : "cargo", [
   "build", "--locked", "--release", "--target", target, "--target-dir", targetDir,
-], { cwd: join(repo, "packages", "oblique-engine"), env, stdio: "inherit" });
+], { cwd: join(repo, "packages", "drift"), env, stdio: "inherit" });
 
 if (result.error?.code === "ENOENT") {
   console.error("Cargo is required. Install Rust 1.93.0 and the wasm32-unknown-unknown target.");
@@ -30,4 +30,4 @@ if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
 
 mkdirSync(output, { recursive: true });
-copyFileSync(join(targetDir, target, "release", "oblique_engine.wasm"), join(output, "oblique-engine.wasm"));
+copyFileSync(join(targetDir, target, "release", "drift.wasm"), join(output, "drift.wasm"));

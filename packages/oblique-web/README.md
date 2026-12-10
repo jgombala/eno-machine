@@ -12,7 +12,7 @@ npm run dev:room -w @eno-machine/oblique-web
 
 Open [Moss Creek](http://localhost:4173/#/rooms/moss-creek) and select **Enter room**. Try **Cold rain** or **Canopy light** and apply the preview. The room runs from static files and its generated WASM asset. The gallery and older demo routes still use the separate Express API.
 
-Run `npm test -w @eno-machine/oblique-web` for browser-adapter unit tests and `cargo test --manifest-path packages/oblique-engine/Cargo.toml` for the original composer and rack tests.
+Run `npm test -w @eno-machine/oblique-web` for browser-adapter unit tests and `cargo test --manifest-path packages/drift/Cargo.toml` for the original composer and rack tests.
 
 With Node 22+ and Chrome available, run `npm run test:room:browser -w @eno-machine/oblique-web` to check audible audio buffers, a phrase-aligned morph, pause/resume, and cleanup in WebGL2 and reduced-motion Canvas 2D. Set `OBLIQ_CHROME_BINARY` if Chrome is outside its usual location.
 

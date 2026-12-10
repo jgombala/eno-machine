@@ -1,4 +1,4 @@
-#[path = "../../../packages/oblique-engine/src/relay_low_mid.rs"]
+#[path = "../../../packages/drift/src/relay_low_mid.rs"]
 mod relay_low_mid;
 
 use relay_low_mid::LowMidLayer;

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const source = join(root, "packages/oblique-engine/vendor/open303");
+const source = join(root, "packages/drift/vendor/open303");
 const output = join(root, "packages/oblique-web/src/room/generated");
 const platform = { darwin: "macos", linux: "linux" }[process.platform];
 const arch = { arm64: "arm64", x64: "x86_64" }[process.arch];

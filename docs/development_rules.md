@@ -14,7 +14,7 @@
   - Must implement as original TypeScript (informed by references, not copied)
   - Must credit TidalCycles in code comments where concepts are borrowed
   - Reference: `/tmp/tidal-reference` (cloned from https://codeberg.org/uzu/tidal)
-  - Reference: `packages/drift/reference-strudel/strudel` (cloned from https://codeberg.org/uzu/strudel)
+  - Reference: `packages/drift-legacy/reference-strudel/strudel` (cloned from https://codeberg.org/uzu/strudel)
 - **Oblique Development**:
   - ❌ NEVER look at GPL code when writing Oblique
   - Clean room implementation only

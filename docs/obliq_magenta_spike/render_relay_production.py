@@ -11,7 +11,7 @@ from scipy import signal
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / ".cache/relay-production"
 OPEN303 = CACHE / "Open303/Source/DSPCode"
-KIT = ROOT / "packages/oblique-engine/assets/relay"
+KIT = ROOT / "packages/drift/assets/relay"
 IR = ROOT / ".cache/relay-ab/emt_140_medium_2.wav"
 OUTPUT = Path(__file__).resolve().parent / "relay_open303_audition.wav"
 RATE = 48_000

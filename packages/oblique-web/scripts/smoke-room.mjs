@@ -443,7 +443,7 @@ try {
   await evaluate('location.hash = "/login"');
   await until(() => evaluate('probe.contexts[0].state === "closed"'));
   if (relay && !openDaw) {
-    assert.ok(requestedPaths.includes("/room/generated/oblique-engine.wasm"));
+    assert.ok(requestedPaths.includes("/room/generated/drift.wasm"));
     assert.ok(requestedPaths.includes("/room/generated/open303.wasm"));
     assert.ok(requestedPaths.every(path => !path.startsWith("/listening-media/") && !/\.(wav|mp4)$/.test(path)),
       "Live Relay must render without fetching the reference or offline reconstruction audio");

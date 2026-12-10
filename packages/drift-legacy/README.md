@@ -292,7 +292,7 @@ npm run test:coverage
 Generate SuperDirt-ready GM sample banks from a SoundFont:
 
 ```bash
-node packages/drift/scripts/build-gm-pack.mjs \
+node packages/drift-legacy/scripts/build-gm-pack.mjs \
   --sf2 /path/to/FluidR3_GM.sf2 \
   --out /path/to/gm-pack/banks \
   --instruments gm_acoustic_bass,gm_epiano1,gm_piano

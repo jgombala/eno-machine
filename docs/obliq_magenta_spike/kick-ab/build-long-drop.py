@@ -10,7 +10,7 @@ from scipy.signal import hilbert
 
 
 HERE = Path(__file__).resolve().parent
-ASSETS = HERE.parents[2] / "packages/oblique-engine/assets/relay"
+ASSETS = HERE.parents[2] / "packages/drift/assets/relay"
 SOURCE_RATE = 32_000
 PLAYBACK_RATE = 48_000
 BEAT_FRAMES = PLAYBACK_RATE // 2

@@ -47,7 +47,7 @@ This document outlines the phased implementation plan for the Eno Machine genera
 **Goal:** Core infrastructure and basic Drift engine
 
 #### 1.1 Project Setup
-- [ ] Initialize monorepo structure (packages/drift, packages/oblique)
+- [ ] Initialize monorepo structure (packages/drift-legacy, packages/oblique)
 - [ ] Configure TypeScript, ESLint, Prettier
 - [ ] Set up Docker Compose for local development
 - [ ] Configure PostgreSQL with pgvector extension
