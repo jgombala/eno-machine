@@ -11,7 +11,9 @@
     "build:glass-chamber": "vite build --config opendaw/vite.config.mjs",
     "lint": "echo 'lint not configured yet'",
     "test": "node --test",
-    "test:room:browser": "npm run build:room && node scripts/verify-open303.mjs && node scripts/smoke-room.mjs && node scripts/smoke-room.mjs --fallback && node scripts/smoke-room.mjs --relay && node scripts/smoke-room.mjs --relay --native && node scripts/smoke-room.mjs --glass"
+    "test:room:browser": "npm run build:room && node scripts/verify-open303.mjs && node scripts/smoke-room.mjs && node scripts/smoke-room.mjs --fallback && node scripts/smoke-room.mjs --relay && node scripts/smoke-room.mjs --relay --native && node scripts/smoke-room.mjs --glass",
+    "build:abyss-spike": "node scripts/build-abyss-spike.mjs",
+    "render:world-bed": "node scripts/render-world-bed.mjs"
   },
   "devDependencies": {
     "@opendaw/studio-sdk": "0.0.192",
